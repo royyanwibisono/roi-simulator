@@ -1,0 +1,43 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  font-family: 'Segoe UI', system-ui, -apple-system, Roboto, 'Helvetica Neue', Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  background-color: #F1F4F9;
+  color: #152238;
+  line-height: 1.55;
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-lg transition-colors;
+  }
+
+  .btn-primary {
+    @apply bg-blue text-white border border-blue-600 hover:bg-blue-600;
+  }
+
+  .btn-gold {
+    @apply bg-gold text-navy-950 border border-gold-600 hover:bg-gold-600 hover:text-white;
+  }
+
+  .btn-ghost {
+    @apply bg-white text-gray-600 border border-gray-200 hover:bg-gray-50;
+  }
+
+  .card {
+    @apply bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden;
+  }
+
+  .kpi {
+    @apply bg-white border border-gray-200 rounded-xl shadow-sm p-4 border-t-4;
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+}

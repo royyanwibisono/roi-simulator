@@ -3,10 +3,10 @@ import { useStore } from '../../store/useStore';
 import { Card } from '../ui/Card';
 import { Input } from '../ui/Input';
 import { Select } from '../ui/Select';
-import { DISCOVERY_FIELDS, CHALLENGES } from '../../utils/constants';
+import { DISCOVERY_FIELDS, CHALLENGES, CLS_OPTS, CLS_CHIP } from '../../utils/constants';
 
 export function Discovery() {
-  const { discovery, updateDiscovery, challenges, setState } = useStore();
+  const { discovery, updateDiscovery, challenges, setState, classifications, setClassification } = useStore();
 
   const toggleChallenge = (id: string, checked: boolean) => {
     const next = checked
@@ -28,13 +28,29 @@ export function Discovery() {
               const value = (discovery as any)[f.k];
               if (f.t === 'select') {
                 return (
-                  <Select
-                    key={f.k}
-                    label={f.l}
-                    options={(f as any).opts}
-                    value={value || ''}
-                    onChange={(e) => updateDiscovery(f.k, e.target.value)}
-                  />
+                  <div key={f.k} className="flex flex-col gap-1">
+                    <Select
+                      label={f.l}
+                      options={(f as any).opts}
+                      value={value || ''}
+                      onChange={(e) => updateDiscovery(f.k, e.target.value)}
+                    />
+                    <div className="flex items-center gap-2 text-xs">
+                      <span className="text-gray-500">Klasifikasi:</span>
+                      <select
+                        className="px-2 py-1 border border-gray-300 rounded text-xs"
+                        value={classifications[f.k] || (f as any).cls || 'client'}
+                        onChange={(e) => setClassification(f.k, e.target.value)}
+                      >
+                        {CLS_OPTS.map(o => (
+                          <option key={o[0]} value={o[0]}>{o[1]}</option>
+                        ))}
+                      </select>
+                      <span className={`px-2 py-0.5 rounded text-xs font-bold ${CLS_CHIP[classifications[f.k] || (f as any).cls || 'client']}`}>
+                        {CLS_OPTS.find(o => o[0] === (classifications[f.k] || (f as any).cls || 'client'))?.[1]}
+                      </span>
+                    </div>
+                  </div>
                 );
               }
               if (f.t === 'area') {

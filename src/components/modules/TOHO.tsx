@@ -64,6 +64,8 @@ export function TOHO() {
   const [horizon, setHorizon] = useState(12);
   const t = useMemo(() => calcTOHO(state), [state]);
 
+  if (!t.proj) return null;
+
   const labels = t.proj.slice(0, horizon).map((p) => `B${p.m}`);
 
   const revData = {
@@ -86,7 +88,7 @@ export function TOHO() {
     }],
   };
 
-  const profitData = {
+  const profitData: any = {
     labels,
     datasets: [
       {

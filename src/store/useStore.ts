@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import type { AppState, AssessmentItem, ROIBenefit } from '../types';
 import { DISCOVERY_FIELDS, PROBLEMS, COST_LINES, BENEFIT_DEFS, TOHO_FIELDS, SENS_PARAMS, COVERAGE_DEF } from '../utils/constants';
+import { num } from '../utils/calculations';
 
 // TOHO_FIELDS not in constants yet - define locally
 function buildBlankTOHO(): AppState['toho'] {
@@ -126,6 +127,11 @@ interface StoreActions {
   resetAll: () => void;
   loadSample: () => void;
   setState: (s: Partial<AppState>) => void;
+  setClassification: (field: string, cls: string) => void;
+  updateNarrative: (tab: 'client' | 'investor', key: string, value: string) => void;
+  setPresOpts: (opts: Partial<AppState['presOpts']>) => void;
+  exportJSON: () => void;
+  importJSON: (data: any) => void;
 }
 
 export const useStore = create<AppState & StoreActions>()(
@@ -171,7 +177,8 @@ export const useStore = create<AppState & StoreActions>()(
             const pr = l.prof[opt];
             if (pr) {
               newCosts['en_' + l.id] = !!pr[0];
-              if (pr.length > 1) newCosts[l.id] = pr[1];
+              // FIX: Cast to number to satisfy TypeScript
+              if (pr.length > 1) newCosts[l.id] = num(pr[1]);
             }
           });
         }
@@ -182,6 +189,49 @@ export const useStore = create<AppState & StoreActions>()(
       }),
 
       setState: (s) => set(s),
+
+      setClassification: (field, cls) => set((state) => ({
+        classifications: { ...state.classifications, [field]: cls }
+      })),
+
+      updateNarrative: (tab, key, value) => set((state) => ({
+        narr: { ...state.narr, [tab]: { ...state.narr[tab], [key]: value } }
+      })),
+
+      setPresOpts: (opts) => set((state) => ({
+        presOpts: { ...state.presOpts, ...opts }
+      })),
+
+      exportJSON: () => {
+        const state = get();
+        const payload = {
+          app: 'TOHO GPS — Business Solution & ROI Simulator',
+          version: '1.1',
+          exportedAt: new Date().toISOString(),
+          disclaimer: 'Seluruh angka adalah simulasi berbasis asumsi — bukan data aktual / proyeksi terjamin.',
+          state: state
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'toho-gps-skenario.json';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+      },
+
+      importJSON: (data) => {
+        if (!data || !data.state) return;
+        // Preserve currentModule to avoid navigation jump
+        const currentModule = get().currentModule;
+        set({ 
+          ...data.state, 
+          stateIsSample: false,
+          currentModule 
+        });
+      },
 
       resetAll: () => set({ ...initialState, stateIsSample: false }),
 

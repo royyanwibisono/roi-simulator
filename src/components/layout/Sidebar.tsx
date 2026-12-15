@@ -1,6 +1,7 @@
 import React from 'react';
 import { useStore } from '../../store/useStore';
 import { Button } from '../ui/Button';
+import { exportJSON, exportDiscoveryCSV, triggerImportDialog } from '../../utils/exportImport';
 
 const NAV_ITEMS = [
   { id: 'dashboard', label: 'Overview Dashboard' },
@@ -67,11 +68,63 @@ export function Sidebar() {
 
       <div className="p-3 border-t border-white/10 space-y-2">
         <Button variant="gold" size="sm" className="w-full" onClick={loadSample}>
-          Muat Skenario Contoh
+          📋 Muat Skenario Contoh
         </Button>
-        <Button variant="ghost" size="sm" className="w-full" onClick={resetAll}>
-          Reset Data
-        </Button>
+        
+        <div className="border-t border-white/10 pt-2 mt-2">
+          <div className="text-xs text-gray-400 mb-1 px-1">💾 Data Management</div>
+          <Button 
+            variant="ghost" 
+            size="sm" 
+            className="w-full justify-start" 
+            onClick={() => exportJSON()}
+          >
+            📤 Ekspor JSON (Full)
+          </Button>
+          <Button 
+            variant="ghost" 
+            size="sm" 
+            className="w-full justify-start" 
+            onClick={() => exportDiscoveryCSV()}
+          >
+            📊 Ekspor CSV (Discovery)
+          </Button>
+          <Button 
+            variant="ghost" 
+            size="sm" 
+            className="w-full justify-start" 
+            onClick={() => triggerImportDialog()}
+          >
+            📥 Impor Skenario
+          </Button>
+          <Button 
+            variant="ghost" 
+            size="sm" 
+            className="w-full justify-start" 
+            onClick={() => window.print()}
+          >
+            🖨️ Print / PDF
+          </Button>
+        </div>
+        
+        <div className="border-t border-white/10 pt-2 mt-2">
+          <Button 
+            variant="ghost" 
+            size="sm" 
+            className="w-full justify-start text-red-400 hover:text-red-300" 
+            onClick={() => {
+              if (confirm('⚠️ Semua data akan dihapus. Lanjutkan?')) {
+                resetAll();
+              }
+            }}
+          >
+            🗑️ Reset Data
+          </Button>
+        </div>
+        
+        <div className="text-[10px] text-gray-500 text-center mt-2">
+          v1.1 · Auto-save aktif
+        </div>
       </div>
     </aside>
   );

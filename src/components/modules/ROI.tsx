@@ -1,9 +1,10 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useStore } from '../../store/useStore';
 import { Card } from '../ui/Card';
 import { KPI } from '../ui/KPI';
 import { Input } from '../ui/Input';
 import { Select } from '../ui/Select';
+import { Button } from '../ui/Button';
 import { BENEFIT_DEFS, SCENARIOS, PERIODS, COVERAGE_DEF } from '../../utils/constants';
 import { fmtIDR, fmtShort, fmtPct } from '../../utils/formatters';
 import { calcROI } from '../../utils/calculations';
@@ -17,9 +18,10 @@ ChartJS.register(CategoryScale, LinearScale, BarElement, ArcElement, LineElement
 export function ROI() {
   const state = useStore();
   const { updateROI } = useStore();
+  const [covEditOpt, setCovEditOpt] = useState<'A' | 'B' | 'C'>(state.solution.selectedOption || 'B');
   const r = useMemo(() => calcROI(state), [state]);
 
-  const cashData = {
+  const cashData: any = {
     labels: r.cash.map((c) => `B${c.m}`),
     datasets: [
       {
@@ -67,6 +69,58 @@ export function ROI() {
       <div className="mb-4 text-sm text-gray-600">
         Mengukur manfaat finansial bagi <b>KLIEN</b> — terpisah dari profit TOHO.
       </div>
+
+            <Card title="Cakupan Manfaat per Opsi (Coverage)">
+        <div className="mb-4">
+          <label className="text-xs font-semibold text-gray-600">Opsi yang diedit cakupannya</label>
+          <div className="flex gap-2 mt-1">
+            {(['A', 'B', 'C'] as const).map(k => (
+              <Button
+                key={k}
+                variant={covEditOpt === k ? 'primary' : 'ghost'}
+                size="sm"
+                onClick={() => setCovEditOpt(k)}
+              >
+                Opsi {k}
+              </Button>
+            ))}
+          </div>
+          <div className="text-xs text-gray-500 mt-2">
+            Perhitungan ROI saat ini memakai cakupan <b>Opsi {state.solution.selectedOption || 'B'}</b> (opsi aktif di Solution Mapping).
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-4">
+          {BENEFIT_DEFS.map((b, i) => (
+            <div key={b.id}>
+              <label className="text-xs font-semibold text-gray-600">{b.l} (%)</label>
+              <input
+                type="number"
+                min={0}
+                max={100}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm text-right"
+                value={state.roi.coverage[covEditOpt]?.[i] ?? 100}
+                onChange={(e) => {
+                  const newCoverage = { ...state.roi.coverage };
+                  newCoverage[covEditOpt] = [...(newCoverage[covEditOpt] || COVERAGE_DEF[covEditOpt])];
+                  newCoverage[covEditOpt][i] = Number(e.target.value);
+                  updateROI('coverage', newCoverage);
+                }}
+              />
+            </div>
+          ))}
+        </div>
+        <label className="flex items-center gap-2 mt-4 text-sm">
+          <input
+            type="checkbox"
+            checked={state.roi.b.visibility?.monetize || false}
+            onChange={(e) => updateROI('b', {
+              ...state.roi.b,
+              visibility: { ...state.roi.b.visibility, monetize: e.target.checked }
+            })}
+          />
+          <span>Monetisasi "Improved Asset Visibility" — hanya bila ada dasar konversi terverifikasi</span>
+        </label>
+      </Card>
 
       <Card title="Parameter Simulasi">
         <div className="grid grid-cols-2 gap-4">

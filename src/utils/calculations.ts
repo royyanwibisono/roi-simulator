@@ -1,4 +1,4 @@
-import { COST_LINES, BENEFIT_DEFS, COVERAGE_DEF, SCENARIOS, SOLUTIONS, SENS_PARAMS, PROBLEMS, CHALLENGES, DAMAGE_RATE } from './constants';
+import { COST_LINES, BENEFIT_DEFS, COVERAGE_DEF, SCENARIOS, SOLUTIONS, SENS_PARAMS, PROBLEMS, CHALLENGES, DAMAGE_RATE, DISCOVERY_FIELDS, CLS_WEIGHT, CONF_W } from './constants';
 import type { AppState } from '../types';
 
 export type ScenarioKey = 'conservative' | 'realistic' | 'optimistic';
@@ -77,9 +77,9 @@ function benMonthly(b: typeof BENEFIT_DEFS[number], state: AppState, O: Record<s
   const g = (k: string) => num(f[k]);
   let v = 0;
   switch (b.id) {
-    case 'downtime': v = g('hours') * g('cost') * (g('red') / 100) * num(O.dtRed || 1); break;
-    case 'fuel': v = g('spend') * (g('red') / 100) * num(O.fuelSave || 1); break;
-    case 'idle': v = g('hours') * g('cost') * (g('red') / 100) * num(O.idleRed || 1); break;
+    case 'downtime': v = g('hours') * g('cost') * (g('red') / 100) * (num(O.dtRed ?? 100) / 100); break;
+    case 'fuel': v = g('spend') * (g('red') / 100) * (num(O.fuelSave ?? 100) / 100); break;
+    case 'idle': v = g('hours') * g('cost') * (g('red') / 100) * (num(O.idleRed ?? 100) / 100); break;
     case 'utilization': v = g('rental') * (g('real') / 100); break;
     case 'reporting': v = g('hours') * g('rate') * (g('red') / 100); break;
     case 'ritase': v = g('rev') * (g('leak') / 100) * (g('rec') / 100); break;
@@ -150,11 +150,31 @@ export function calcROI(state: AppState, O: Record<string, number> = {}) {
   let npv = -initial;
   cash.forEach(c => { npv += c.net / Math.pow(1 + r, c.m); });
   const benefitShare: Record<string, number> = {};
-  ben.forEach(x => { if (x.monthly > 0) benefitShare[x.id] = x.monthly / benMonthlyTotal; });
+  // FIX 2: Prevent NaN if benMonthlyTotal is 0
+  ben.forEach(x => { if (x.monthly > 0) benefitShare[x.id] = safeDiv(x.monthly, benMonthlyTotal); });
   return { months, model, initial, monthly, totalOpCost, tco, ben, benMonthlyTotal, totalBenefit, netBenefit, roiPct, payback, npv, cash, ramp, scenario: scen, opt, benefitShare, cost };
 }
 
-export function calcTOHO(state: AppState, O: Record<string, number> = {}) {
+export interface TOHOResult {
+  cust: number; fleet: number; pers: number;
+  revPerCust: number; varCostPerCust: number; gpPerCust: number;
+  mrr: number; arr: number; fixed: number;
+  oneTimePerCust: number; hwCogsPerNewCust: number;
+  newCust: number; lostCust: number; oneTimeRev: number;
+  cogsMonth: number; totalRevMonth: number; grossProfitMonth: number;
+  gmRecurring: number; gmTotal: number; opProfit: number;
+  cac: number; ltv: number; beCustomers: number;
+  proj: Array<{
+    m: number; customers: number; newC: number;
+    mrr: number; oneTime: number; revenue: number;
+    cogs: number; gp: number; gm: number; op: number; cumProfit: number;
+  }>;
+  investorPayback: number | null;
+  investmentReq: number;
+  oneTimeRevMonthPerCust: number;
+}
+
+export function calcTOHO(state: AppState, O: Record<string, number> = {}): TOHOResult {
   const t = state.toho;
   const cust = Math.max(num(t.customers), 0);
   const fleet = Math.max(num(t.fleetPerCustomer), 0);
@@ -168,6 +188,7 @@ export function calcTOHO(state: AppState, O: Record<string, number> = {}) {
   const oneTimePerCust = fleet * (num(t.hwPrice) + num(t.installRev)) + num(t.newMixIntegration);
   const hwCogsPerNewCust = fleet * num(t.hwCost);
   const newCust = cust * (num(t.growth) / 100);
+  const lostCust = cust * (num(t.churn) / 100); // FIX 1a: Calculate lostCust
   const oneTimeRev = newCust * oneTimePerCust;
   const cogsMonth = cust * varCostPerCust + newCust * hwCogsPerNewCust;
   const totalRevMonth = mrr + oneTimeRev;
@@ -186,9 +207,9 @@ export function calcTOHO(state: AppState, O: Record<string, number> = {}) {
   let cumProfit = 0;
   let investorPayback: number | null = null;
   for (let m = 1; m <= horizon; m++) {
-    const growth = num(t.growth) / 100 * (num(O.growth || 100) / 100);
-    const churn = num(t.churn) / 100 * (num(O.churn || 100) / 100);
-    const opCostF = num(O.opCost || 100) / 100;
+    const growth = (num(t.growth) / 100) * (num(O.growth ?? 100) / 100);
+    const churn = (num(t.churn) / 100) * (num(O.churn ?? 100) / 100);
+    const opCostF = num(O.opCost ?? 100) / 100;
     const newC = c * growth;
     const lost = c * churn;
     const oneTimeRevM = newC * oneTimePerCust;
@@ -204,40 +225,65 @@ export function calcTOHO(state: AppState, O: Record<string, number> = {}) {
     if (c < 0) c = 0;
   }
 
+  // FIX 1b: Add missing properties to return object
   return {
     cust, fleet, pers, revPerCust, varCostPerCust, gpPerCust, mrr, arr, fixed,
-    oneTimePerCust, hwCogsPerNewCust, newCust, oneTimeRev, cogsMonth,
+    oneTimePerCust, hwCogsPerNewCust, newCust, lostCust, oneTimeRev, cogsMonth,
     totalRevMonth, grossProfitMonth, gmRecurring, gmTotal, opProfit, cac, ltv,
-    beCustomers, proj, investorPayback, investmentReq: num(t.investmentReq)
+    beCustomers, proj, investorPayback, investmentReq: num(t.investmentReq),
+    oneTimeRevMonthPerCust: oneTimePerCust
   };
 }
 
-export function calcSensitivity(state: AppState) {
+export interface SensitivityResult {
+  roi: ReturnType<typeof calcROI>;
+  toho: TOHOResult;
+  torn: Array<{
+    id: string; l: string; dRoi: number; dMrr: number;
+    rUp: number; rDn: number; dir: 'cost' | 'benefit';
+  }>;
+  cur: Record<string, number>;
+}
+
+export function calcSensitivity(state: AppState): SensitivityResult {
   const base = state.sens;
+  
+  // f(k) returns the percentage value directly (e.g., 100, 120, 80)
   const mkO = (f: (k: string) => number) => ({
     hw: f('hw'), repl: f('repl'), spare: f('spare'), sub: f('sub'),
     maint: f('maint'), dtRed: f('dtRed'), fuelSave: f('fuelSave'),
     idleRed: f('idleRed'), growth: f('growth'), churn: f('churn'),
-    opCost: f('opCost'), success: f('success') * 100
+    opCost: f('opCost'), success: f('success')
   });
-  const fid = (k: string) => num(base[k]) / 100;
+  
+  // base[k] is already 100, 120, etc. No division needed here.
+  const fid = (k: string) => num(base[k]);
   const cur = mkO(fid);
+  
   const roi = calcROI(state, cur);
   const toho = calcTOHO(state, cur);
 
   const torn = SENS_PARAMS.map(p => {
-    const up = mkO((k) => num(base[k]) / 100 * (k === p.id ? 1.2 : 1));
-    const dn = mkO((k) => num(base[k]) / 100 * (k === p.id ? 0.8 : 1));
+    const up = mkO((k) => num(base[k]) * (k === p.id ? 1.2 : 1));
+    const dn = mkO((k) => num(base[k]) * (k === p.id ? 0.8 : 1));
     const rUp = calcROI(state, up).roiPct;
     const rDn = calcROI(state, dn).roiPct;
     const mUp = calcTOHO(state, up).mrr;
     const mDn = calcTOHO(state, dn).mrr;
     const dRoi = Math.abs(rUp - rDn);
     const dMrr = Math.abs(mUp - mDn);
-    const costIds = ['hw', 'repl', 'spare', 'sub', 'maint', 'opCost', 'churn'];
+    
+    // FIX 1: Use 'as const' and explicit cast to satisfy TypeScript literal union type
+    const costIds = ['hw', 'repl', 'spare', 'sub', 'maint', 'opCost', 'churn'] as const;
+    
     return {
-      id: p.id, l: p.l, dRoi, dMrr, rUp, rDn,
-      dir: costIds.indexOf(p.id) >= 0 ? 'cost' : 'benefit'
+      id: p.id, 
+      l: p.l, 
+      dRoi, 
+      dMrr, 
+      rUp, 
+      rDn,
+      dir: (costIds.includes(p.id as any) ? 'cost' : 'benefit') as 'cost' | 'benefit'
     };
   }).sort((a, b) => b.dRoi - a.dRoi);
 
@@ -250,7 +296,8 @@ function optionSnapshot(state: AppState, opt: 'A' | 'B' | 'C') {
   COST_LINES.forEach(l => {
     const pr = l.prof[opt];
     if (!pr || !pr[0]) return;
-    const val = pr.length > 1 ? pr[1] : l.def;
+    // FIX: Wrap pr[1] in num() to guarantee it is treated as a number
+    const val = pr.length > 1 ? num(pr[1]) : l.def;
     const qty = qtyFor(l.basis, c);
     const t = val * qty;
     if (l.freq === 'once') {
@@ -263,7 +310,23 @@ function optionSnapshot(state: AppState, opt: 'A' | 'B' | 'C') {
   return { oneTime, monthly, hwOnce, annual: monthly * 12 };
 }
 
-export function calcRecommendation(state: AppState) {
+export interface RecommendationResult {
+  rec: 'A' | 'B' | 'C';
+  reasons: string[];
+  damageRate: number;
+  financialNote: 'neg' | 'long' | null;
+  snap: Record<'A' | 'B' | 'C', { oneTime: number; monthly: number; hwOnce: number; annual: number }>;
+  roi: ReturnType<typeof calcROI>;
+  benBase: number;
+  feas: Record<'A' | 'B' | 'C', number>;
+  connBad: boolean;
+  needPerson: boolean;
+  platformPoor: boolean;
+  platformPart: boolean;
+  cond: string;
+}
+
+export function calcRecommendation(state: AppState): RecommendationResult {
   const c = counts(state);
   const total = c.unit || 1;
   const damageRate = clamp(c.damaged / total, 0, 1);
@@ -295,7 +358,8 @@ export function calcRecommendation(state: AppState) {
   }
 
   const roi = calcROI(state);
-  let financialNote: string | null = null;
+  // FIX 3: Strict typing for financialNote
+  let financialNote: 'neg' | 'long' | null = null;
   if (roi.roiPct < 0) financialNote = 'neg';
   else if (roi.payback == null || roi.payback > 18) financialNote = 'long';
 
@@ -385,4 +449,40 @@ export function calcSolutionScores(state: AppState) {
     };
   });
   return out;
+}
+
+export function calcConfidence(state: AppState) {
+  let filled = 0, wsum = 0, total = 0;
+  
+  DISCOVERY_FIELDS.forEach((sec: any) => sec.fields.forEach((f: any) => {
+    total++;
+    const v = (state.discovery as any)[f.k];
+    const ok = (f.t === 'text' || f.t === 'select') 
+      ? String(v || '').length > 0 
+      : Number(v) > 0;
+    if (ok) {
+      filled++;
+      const cls = state.classifications[f.k];
+      wsum += (CLS_WEIGHT[cls] ?? 0.6);
+    }
+  }));
+  
+  const completeness = total ? filled / total : 0;
+  const clsAvg = filled ? wsum / filled : 0;
+  
+  const en = BENEFIT_DEFS.map(d => state.roi.b[d.id]).filter(x => x && x.en);
+  const benAvg = en.length 
+    ? en.reduce((a, x) => a + (CONF_W[x.conf] ?? 0.65), 0) / en.length 
+    : 0;
+  
+  const score = Math.round(100 * (0.45 * completeness + 0.35 * clsAvg + 0.20 * benAvg));
+  
+  return {
+    score,
+    completeness,
+    filled,
+    total,
+    label: score >= 75 ? 'Tinggi' : score >= 50 ? 'Sedang' : 'Rendah',
+    cls: score >= 75 ? 'conf-hi' : score >= 50 ? 'conf-md' : 'conf-lo'
+  };
 }

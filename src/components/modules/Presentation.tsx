@@ -10,10 +10,11 @@ type Tab = 'client' | 'investor';
 
 export function Presentation() {
   const state = useStore();
+  const { updateNarrative, setPresOpts } = useStore();
   const [tab, setTab] = useState<Tab>('client');
   const [mode, setMode] = useState<'preview' | 'edit'>('preview');
-  const [hideInternal, setHideInternal] = useState(true);
-  const [narr, setNarr] = useState<Record<string, Record<string, string>>>({});
+  const hideInternal = state.presOpts.hideInternal;
+  const narr = state.narr;
 
   const reco = useMemo(() => calcRecommendation(state), [state]);
   const toho = useMemo(() => calcTOHO(state), [state]);
@@ -43,7 +44,7 @@ export function Presentation() {
   const title = tab === 'client' ? 'TOHO GPS — Business Solution Proposal' : 'TOHO GPS — Business & Investment Overview';
 
   const getNarr = (key: string) => narr[tab]?.[key] || sections.find((s) => s.key === key)?.text || '';
-  const setNarrFor = (key: string, val: string) => setNarr((n) => ({ ...n, [tab]: { ...(n[tab] || {}), [key]: val } }));
+  const setNarrFor = (key: string, val: string) => updateNarrative(tab, key, val);
 
   return (
     <div>
@@ -84,7 +85,7 @@ export function Presentation() {
           </div>
           <div className="flex items-center gap-3">
             <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={hideInternal} onChange={(e) => setHideInternal(e.target.checked)} />
+              <input type="checkbox" checked={hideInternal} onChange={(e) => setPresOpts({ hideInternal: e.target.checked })} />
               Sembunyikan data internal
             </label>
             <Button variant="gold" size="sm" onClick={() => window.print()}>

@@ -1,8 +1,40 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { useStore } from '../../store/useStore';
+import { DISCOVERY_FIELDS, BENEFIT_DEFS } from '../../utils/constants';
 
 export function Topbar() {
-  const { currentModule, meta } = useStore();
+  const { currentModule, meta, discovery, classifications, roi } = useStore();
+
+  const confidence = useMemo(() => {
+    const CLS_WEIGHT: Record<string, number> = { verified: 1, client: 0.75, assumption: 0.6, unverified: 0.45 };
+    const CONF_W: Record<string, number> = { high: 1, medium: 0.65, low: 0.35 };
+    
+    let filled = 0, wsum = 0, total = 0;
+    DISCOVERY_FIELDS.forEach(sec => sec.fields.forEach(f => {
+      total++;
+      const v = (discovery as any)[f.k];
+      const ok = (f.t === 'text' || f.t === 'select') ? String(v || '').length > 0 : Number(v) > 0;
+      if (ok) {
+        filled++;
+        wsum += (CLS_WEIGHT[classifications[f.k]] ?? 0.6);
+      }
+    }));
+    
+    const completeness = total ? filled / total : 0;
+    const clsAvg = filled ? wsum / filled : 0;
+    
+    const en = BENEFIT_DEFS.map(d => roi.b[d.id]).filter(x => x && x.en);
+    const benAvg = en.length ? en.reduce((a, x) => a + (CONF_W[x.conf] ?? 0.65), 0) / en.length : 0;
+    
+    const score = Math.round(100 * (0.45 * completeness + 0.35 * clsAvg + 0.20 * benAvg));
+    
+    return {
+      score,
+      completeness,
+      label: score >= 75 ? 'Tinggi' : score >= 50 ? 'Sedang' : 'Rendah',
+      cls: score >= 75 ? 'bg-green-100 text-green-800' : score >= 50 ? 'bg-amber-100 text-amber-800' : 'bg-red-100 text-red-800'
+    };
+  }, [discovery, classifications, roi]);
 
   const moduleInfo: Record<string, { title: string; sub: string }> = {
     dashboard: { title: 'Overview Dashboard', sub: 'Ringkasan eksekutif proyek' },
@@ -27,6 +59,18 @@ export function Topbar() {
         <div className="text-xs text-gray-500">{info.sub}</div>
       </div>
       <div className="ml-auto flex items-center gap-2">
+        <div className="flex items-center gap-2 text-xs">
+          <div className="w-20 h-1.5 bg-gray-200 rounded-full overflow-hidden">
+            <div 
+              className="h-full bg-blue rounded-full transition-all"
+              style={{ width: `${Math.round(confidence.completeness * 100)}%` }}
+            />
+          </div>
+          <span className="font-mono font-bold">{Math.round(confidence.completeness * 100)}%</span>
+        </div>
+        <span className={`px-3 py-1 text-xs font-bold rounded-full ${confidence.cls}`}>
+          Data: {confidence.label} · {confidence.score}%
+        </span>
         <span className={`px-3 py-1 text-xs font-bold rounded-full ${
           meta.mode === 'presentation' ? 'bg-blue-100 text-blue-800' : 'bg-gold-100 text-gold-800'
         }`}>

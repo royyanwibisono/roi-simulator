@@ -1,25 +1,36 @@
-import React from 'react';
+import type { InputHTMLAttributes } from 'react';
 
-interface InputProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'type'> {
+interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> {
   label?: string;
   help?: string;
+  /** Pre-formatted read-out shown next to the raw value (e.g. "Rp 1.750.000"). */
   format?: string;
   type?: 'text' | 'number' | 'email' | 'password';
+  /** Highlights the field as an assumption the user is expected to review. */
+  flagged?: boolean;
 }
 
-export function Input({ label, help, format, type = 'text', className = '', ...props }: InputProps) {
+export function Input({ label, help, format, type = 'text', flagged = false, className = '', ...props }: InputProps) {
+  const isNumber = type === 'number';
   return (
-    <div className="flex flex-col gap-1">
-      {label && <label className="text-xs font-semibold text-gray-600">{label}</label>}
-      <div className="flex items-center gap-2">
+    <label className="flex flex-col gap-1">
+      {label && <span className="lbl mb-0">{label}</span>}
+      <span className="flex items-center gap-2">
         <input
           type={type}
-          className={`w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue/25 focus:border-blue ${type === 'number' ? 'text-right max-w-[190px]' : ''} ${className}`}
+          className={[
+            'inp',
+            isNumber ? 'inp-num' : '',
+            flagged ? 'inp-flag' : '',
+            className
+          ]
+            .filter(Boolean)
+            .join(' ')}
           {...props}
         />
-        {format && <span className="text-xs text-gray-500 bg-gray-50 px-2 py-1 rounded whitespace-nowrap">{format}</span>}
-      </div>
-      {help && <div className="text-xs text-gray-400">{help}</div>}
-    </div>
+        {format && <span className="text-2xs font-num text-ink-muted whitespace-nowrap">{format}</span>}
+      </span>
+      {help && <span className="text-2xs text-ink-muted">{help}</span>}
+    </label>
   );
 }

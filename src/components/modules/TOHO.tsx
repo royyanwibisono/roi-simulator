@@ -1,177 +1,242 @@
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
+import { Bar, Chart, Line } from 'react-chartjs-2';
+import type { ChartOptions } from 'chart.js';
 import { useStore } from '../../store/useStore';
 import { Card } from '../ui/Card';
 import { KPI } from '../ui/KPI';
 import { Input } from '../ui/Input';
-import { fmtIDR, fmtShort, fmtPct, fmtN } from '../../utils/formatters';
+import { LearnPanel } from '../ui/LearnPanel';
+import { TOHO_FIELDS } from '../../utils/constants';
 import { calcTOHO } from '../../utils/calculations';
-import { Bar, Line } from 'react-chartjs-2';
-import {
-  Chart as ChartJS, CategoryScale, LinearScale, BarElement, LineElement, PointElement, Tooltip, Legend, Filler,
-} from 'chart.js';
+import { fmtIDR, fmtN, fmtPct, fmtShort } from '../../utils/formatters';
+import { compactLegend, moneyAxis } from '../../utils/charts';
+import type { BarLineData } from '../../utils/charts';
 
-ChartJS.register(CategoryScale, LinearScale, BarElement, LineElement, PointElement, Tooltip, Legend, Filler);
-
-const TOHO_SECTIONS = [
-  {
-    sec: 'Skala Bisnis',
-    fields: [
-      { k: 'customers', l: 'Number of Customers (aktif)', t: 'num' },
-      { k: 'fleetPerCustomer', l: 'Average Fleet Size per Customer', t: 'num' },
-      { k: 'personsPerCustomer', l: 'Personel ter-monitoring per Customer', t: 'num' },
-      { k: 'newMixIntegration', l: 'Nilai integration project / pelanggan baru (IDR)', t: 'money' },
-    ],
-  },
-  {
-    sec: 'Revenue Streams',
-    fields: [
-      { k: 'hwPrice', l: 'GPS Hardware Selling Price / unit', t: 'money' },
-      { k: 'hwCost', l: 'Hardware Procurement Cost / unit', t: 'money', internal: true },
-      { k: 'installRev', l: 'Installation Revenue / unit', t: 'money' },
-      { k: 'subVehicle', l: 'Subscription Revenue / unit / bulan', t: 'money' },
-      { k: 'subPerson', l: 'Person Tracking / orang / bulan', t: 'money' },
-      { k: 'maintRev', l: 'Monthly Maintenance / unit / bulan', t: 'money' },
-      { k: 'spareRev', l: 'Pool Unit Cadangan / pelanggan / bulan', t: 'money' },
-      { k: 'repairRev', l: 'Replacement Program / pelanggan / bulan', t: 'money' },
-      { k: 'supportRev', l: 'Technical Support / pelanggan / bulan', t: 'money' },
-      { k: 'customRev', l: 'Custom Development / bulan (total)', t: 'money' },
-    ],
-  },
-  {
-    sec: 'Cost Structure',
-    fields: [
-      { k: 'serverCost', l: 'Server & platform / bulan', t: 'money' },
-      { k: 'connCost', l: 'Connectivity cost / unit / bulan', t: 'money', internal: true },
-      { k: 'supportCost', l: 'Technical support team / bulan', t: 'money' },
-      { k: 'opex', l: 'Operational Expenses / bulan', t: 'money' },
-      { k: 'salesMkt', l: 'Sales & Marketing / bulan', t: 'money' },
-      { k: 'employees', l: 'Employee Expenses / bulan', t: 'money' },
-    ],
-  },
-  {
-    sec: 'Growth & Investasi',
-    fields: [
-      { k: 'growth', l: 'Customer Growth / bulan (%)', t: 'pct' },
-      { k: 'churn', l: 'Customer Churn / bulan (%)', t: 'pct' },
-      { k: 'investmentReq', l: 'Investment Requirement (IDR)', t: 'money' },
-    ],
-  },
-];
+const HORIZONS = [12, 24, 36];
+const MASK = '•••• internal';
 
 export function TOHO() {
-  const state = useStore();
-  const { updateTOHO } = useStore();
+  const store = useStore();
+  const { toho, updateTOHO, meta, presOpts } = store;
   const [horizon, setHorizon] = useState(12);
-  const t = useMemo(() => calcTOHO(state), [state]);
+  const t = useMemo(() => calcTOHO(store), [store]);
 
-  if (!t.proj) return null;
+  /* Internal figures are masked for external audiences (Presentation Mode). */
+  const maskInternal = meta.mode === 'presentation' && presOpts.hideInternal;
+  const readonly = meta.mode === 'presentation';
 
-  const labels = t.proj.slice(0, horizon).map((p) => `B${p.m}`);
+  const rows = t.proj.slice(0, horizon);
+  const labels = rows.map((p) => `B${p.m}`);
 
-  const revData = {
+  const revenueData = {
     labels,
     datasets: [
-      { label: 'Recurring', data: t.proj.slice(0, horizon).map((p) => p.mrr), backgroundColor: '#2E6BE6' },
-      { label: 'One-time', data: t.proj.slice(0, horizon).map((p) => p.oneTime), backgroundColor: '#C9A227' },
-    ],
+      { label: 'Recurring', data: rows.map((p) => Math.round(p.mrr)), backgroundColor: '#2E6BE6' },
+      { label: 'One-time', data: rows.map((p) => Math.round(p.oneTime)), backgroundColor: '#C9A227' }
+    ]
   };
 
-  const custData = {
+  const customersData = {
     labels,
-    datasets: [{
-      label: 'Customers',
-      data: t.proj.slice(0, horizon).map((p) => p.customers),
-      borderColor: '#16294B',
-      backgroundColor: 'rgba(22,41,75,.12)',
-      fill: true,
-      tension: 0.3,
-    }],
+    datasets: [
+      {
+        label: 'Customers',
+        data: rows.map((p) => Number(p.customers.toFixed(2))),
+        borderColor: '#16294B',
+        backgroundColor: 'rgba(22,41,75,.12)',
+        fill: true,
+        tension: 0.3,
+        pointRadius: 2
+      }
+    ]
   };
 
-  const profitData: any = {
+  const profitData: BarLineData = {
     labels,
     datasets: [
       {
         label: 'Operating profit',
-        data: t.proj.slice(0, horizon).map((p) => p.op),
-        backgroundColor: t.proj.slice(0, horizon).map((p) => (p.op >= 0 ? 'rgba(24,138,94,.6)' : 'rgba(196,66,63,.6)')),
+        data: rows.map((p) => Math.round(p.op)),
+        backgroundColor: rows.map((p) => (p.op >= 0 ? 'rgba(24,138,94,.6)' : 'rgba(196,66,63,.6)')),
+        borderRadius: 2
       },
       {
         label: 'Cumulative',
-        data: t.proj.slice(0, horizon).map((p) => p.cumProfit),
-        type: 'line',
+        data: rows.map((p) => Math.round(p.cumProfit)),
+        type: 'line' as const,
         borderColor: '#16294B',
         tension: 0.3,
         pointRadius: 2,
         borderWidth: 2,
-      },
-    ],
+        backgroundColor: 'transparent'
+      }
+    ]
   };
+
+  const stackedOptions: ChartOptions<'bar'> = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: compactLegend,
+    scales: { x: { stacked: true }, y: { stacked: true, ...moneyAxis } }
+  };
+
+  const lineOptions: ChartOptions<'line'> = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: { y: { ticks: { precision: 0 } } }
+  };
+
+  const profitOptions: ChartOptions<'bar'> = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: compactLegend,
+    scales: { y: moneyAxis }
+  };
+
+  const money = (v: number) => (maskInternal ? MASK : fmtIDR(v));
+  const short = (v: number) => (maskInternal ? MASK : fmtShort(v));
 
   return (
     <div>
-      <div className="mb-4 text-sm text-gray-600">
-        <span className="bg-red-100 text-red-800 text-xs font-bold px-2 py-0.5 rounded">Internal</span>
-        <span className="ml-2">Modul ini memodelkan bisnis TOHO GPS — terpisah dari ROI klien.</span>
+      <div className="mb-4 flex flex-wrap items-center gap-2 text-[13px] text-ink-soft">
+        <span className="chip chip-red">Internal</span>
+        <span>
+          Modul ini memodelkan bisnis TOHO GPS — terpisah dari ROI klien. Angka di sini <b>tidak boleh</b> muncul di
+          client presentation.
+        </span>
       </div>
 
-      {TOHO_SECTIONS.map((sec) => (
-        <Card key={sec.sec} title={sec.sec}>
-          <div className="grid grid-cols-2 gap-4">
-            {sec.fields.map((f) => (
-              <div key={f.k} className={f.internal ? 'opacity-70' : ''}>
+      {TOHO_FIELDS.map((section) => (
+        <Card key={section.sec} title={section.sec}>
+          <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+            {section.fields.map((f) => {
+              const value = Number(toho[f.k as keyof typeof toho]) || 0;
+              const hidden = maskInternal && !!f.internal;
+              return (
                 <Input
-                  label={`${f.l}${f.internal ? ' 🔒 internal' : ''}`}
+                  key={f.k}
+                  label={`${f.l}${f.internal ? ' — internal' : ''}`}
                   type="number"
-                  value={state.toho[f.k as keyof typeof state.toho] as number}
+                  value={hidden ? '' : value}
+                  disabled={readonly}
+                  flagged={!!f.internal}
+                  format={hidden ? MASK : f.t === 'pct' ? fmtPct(value, 1) : fmtIDR(value)}
                   onChange={(e) => updateTOHO(f.k, Number(e.target.value))}
-                  format={f.t === 'money' ? fmtIDR(state.toho[f.k as keyof typeof state.toho] as number) : f.t === 'pct' ? fmtPct(state.toho[f.k as keyof typeof state.toho] as number, 1) : undefined}
                 />
-              </div>
-            ))}
+              );
+            })}
           </div>
         </Card>
       ))}
 
-      <div className="grid grid-cols-4 gap-4 mb-6">
-        <KPI label="MRR" value={fmtIDR(t.mrr)} sub="Monthly Recurring" />
-        <KPI label="ARR" value={fmtIDR(t.arr)} sub="MRR × 12" />
-        <KPI label="Gross Profit/bln" value={fmtIDR(t.grossProfitMonth)} sub={`GM ${fmtPct(t.gmTotal, 0)}`} />
-        <KPI label="Op. Profit/bln" value={fmtIDR(t.opProfit)} accent={t.opProfit >= 0 ? 'green' : 'red'} />
-        <KPI label="CAC" value={fmtIDR(t.cac)} sub="per pelanggan baru" />
-        <KPI label="LTV" value={fmtIDR(t.ltv)} sub="gross profit basis" />
-        <KPI label="Break-even" value={`${fmtN(t.beCustomers, 1)} cust`} accent="gold" />
-        <KPI label="Investor Payback" value={t.investorPayback ? `${t.investorPayback} bln` : '> 36 bln'} accent="teal" />
+      <div className="mb-4 grid grid-cols-2 gap-3.5 lg:grid-cols-4">
+        <KPI label="MRR" value={short(t.mrr)} sub="Monthly Recurring Revenue" />
+        <KPI label="ARR" value={short(t.arr)} sub="MRR × 12" />
+        <KPI label="Gross Profit / bln" value={short(t.grossProfitMonth)} sub={`GM ${fmtPct(t.gmTotal, 0)}`} />
+        <KPI
+          label="Operating Profit / bln"
+          value={short(t.opProfit)}
+          sub={`fixed cost ${short(t.fixed)}`}
+          accent={t.opProfit >= 0 ? 'green' : 'red'}
+        />
+        <KPI label="CAC" value={money(t.cac)} sub="per pelanggan baru" />
+        <KPI label="LTV" value={money(t.ltv)} sub="basis gross profit" />
+        <KPI label="Break-even" value={`${fmtN(t.beCustomers, 1)} cust`} sub="recurring saja" accent="gold" />
+        <KPI
+          label="Investor Payback"
+          value={t.investorPayback ? `${t.investorPayback} bln` : '> 36 bln'}
+          sub={`investasi ${short(t.investmentReq)}`}
+          accent="teal"
+        />
       </div>
 
-      <Card title="Proyeksi Bisnis">
-        <div className="flex gap-2 mb-4">
-          {[12, 24, 36].map((h) => (
-            <button
-              key={h}
-              className={`px-3 py-1.5 text-sm rounded-lg border ${horizon === h ? 'bg-white border-blue shadow' : 'bg-gray-100 border-gray-200'}`}
-              onClick={() => setHorizon(h)}
-            >
-              {h} bln
-            </button>
-          ))}
-        </div>
-        <div className="grid grid-cols-2 gap-4">
-          <div className="h-64">
-            <Bar data={revData} options={{ responsive: true, maintainAspectRatio: false, scales: { x: { stacked: true }, y: { stacked: true } } }} />
+      <Card
+        title="Proyeksi Bisnis"
+        hint="proyeksi berbasis asumsi — bukan pendapatan aktual"
+        actions={
+          <div className="seg">
+            {HORIZONS.map((h) => (
+              <button
+                key={h}
+                type="button"
+                className={`seg-btn ${horizon === h ? 'seg-btn-on' : ''}`}
+                aria-pressed={horizon === h}
+                onClick={() => setHorizon(h)}
+              >
+                {h} bln
+              </button>
+            ))}
           </div>
-          <div className="h-64">
-            <Line data={custData} options={{ responsive: true, maintainAspectRatio: false }} />
+        }
+      >
+        <div className="grid gap-4 md:grid-cols-2">
+          <div>
+            <div className="h-[240px]">
+              <Bar data={revenueData} options={stackedOptions} />
+            </div>
+            <p className="mt-2 text-2xs text-ink-muted">Komposisi pendapatan: recurring vs one-time.</p>
           </div>
-          <div className="col-span-2 h-64">
-            <Bar data={profitData} options={{ responsive: true, maintainAspectRatio: false }} />
+          <div>
+            <div className="h-[240px]">
+              <Line data={customersData} options={lineOptions} />
+            </div>
+            <p className="mt-2 text-2xs text-ink-muted">
+              Pertumbuhan pelanggan: growth{' '}
+              {fmtPct(Number(toho.growth), 0)}/bulan, churn {fmtPct(Number(toho.churn), 1)}/bulan.
+            </p>
+          </div>
+          <div className="md:col-span-2">
+            <div className="h-[260px]">
+              <Chart<'bar' | 'line'> type="bar" data={profitData} options={profitOptions} />
+            </div>
+            <p className="mt-2 text-2xs text-ink-muted">
+              Operating profit bulanan dan akumulasinya; titik pertemuan dengan kebutuhan investasi menunjukkan cash
+              payback investor.
+            </p>
           </div>
         </div>
       </Card>
 
-      <div className="bg-gold-100 border-l-4 border-gold p-4 rounded-r-lg">
-        <b>Pemisahan metrik:</b> Client ROI ≠ TOHO Profit ≠ Investor Return. Angka di modul ini <b>tidak boleh</b> muncul di client presentation.
+      <Card title="Unit Economics" hint="per pelanggan rata-rata" bodyClassName="p-0">
+        <div className="overflow-x-auto">
+          <table className="tbl min-w-[520px]">
+            <tbody>
+              <tr>
+                <th className="!text-left font-bold text-navy-900">Recurring revenue / pelanggan / bulan</th>
+                <td className="r">{money(t.revPerCust)}</td>
+              </tr>
+              <tr>
+                <th className="!text-left font-bold text-navy-900">Variable cost (SIM &amp; konektivitas)</th>
+                <td className="r">{money(t.varCostPerCust)}</td>
+              </tr>
+              <tr>
+                <th className="!text-left font-bold text-navy-900">Gross profit / pelanggan / bulan</th>
+                <td className="r font-bold">{money(t.gpPerCust)}</td>
+              </tr>
+              <tr>
+                <th className="!text-left font-bold text-navy-900">
+                  One-time revenue / pelanggan baru (hardware + instalasi)
+                </th>
+                <td className="r">{money(t.oneTimePerCust)}</td>
+              </tr>
+              <tr>
+                <th className="!text-left font-bold text-navy-900">Fixed cost / bulan</th>
+                <td className="r">{short(t.fixed)}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </Card>
+
+      <div className="banner banner-gold">
+        <span>
+          <b>Pemisahan metrik:</b> Client ROI ≠ TOHO Profit ≠ Investor Return. Setiap angka di modul ini adalah
+          proyeksi berbasis asumsi yang dapat diedit — nyatakan sebagai asumsi saat dipresentasikan.
+        </span>
       </div>
+
+      {!readonly && <LearnPanel contentKey="toho" title="Model Bisnis & Investor" />}
     </div>
   );
 }

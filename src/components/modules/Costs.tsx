@@ -1,179 +1,295 @@
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
+import { Bar, Doughnut } from 'react-chartjs-2';
+import type { ChartOptions } from 'chart.js';
 import { useStore } from '../../store/useStore';
 import { Card } from '../ui/Card';
 import { KPI } from '../ui/KPI';
 import { Input } from '../ui/Input';
-import { Select } from '../ui/Select';
-import { COST_LINES, COST_GROUP_LABEL, DAMAGE_RATE, PERIODS } from '../../utils/constants';
-import { fmtIDR, fmtShort } from '../../utils/formatters';
-import { calcCosts, counts } from '../../utils/calculations';
-import { Doughnut, Bar } from 'react-chartjs-2';
-import { Chart as ChartJS, ArcElement, Tooltip, Legend, CategoryScale, LinearScale, BarElement } from 'chart.js';
+import { LearnPanel } from '../ui/LearnPanel';
+import { COST_GROUP_LABEL, DAMAGE_RATE, PERIODS, SCENARIOS } from '../../utils/constants';
+import type { CostGroup, SolutionOption } from '../../utils/constants';
+import { calcCosts, counts, optionSnapshot } from '../../utils/calculations';
+import { fmtIDR, fmtPct, fmtShort } from '../../utils/formatters';
+import { compactLegend, moneyAxis } from '../../utils/charts';
 
-ChartJS.register(ArcElement, Tooltip, Legend, CategoryScale, LinearScale, BarElement);
+const GROUPS: CostGroup[] = ['hardware', 'software', 'service'];
+const OPTIONS: SolutionOption[] = ['A', 'B', 'C'];
+const GROUP_COLOR: Record<CostGroup, string> = {
+  hardware: '#16294B',
+  software: '#2E6BE6',
+  service: '#0E8F9C'
+};
+
+const MODEL_NOTE: Record<string, string> = {
+  capex: 'Seluruh one-time dibayar di awal oleh klien (investasi awal penuh; recurring tetap bulanan).',
+  opex: 'One-time diamortisasi ke biaya bulanan — klien membayar tanpa investasi awal, TOHO menanggung risiko.',
+  hybrid: 'Hardware di awal (CAPEX); setup, integrasi, dan layanan lain diamortisasi (Hybrid).'
+};
+
+const DONUT_OPTIONS: ChartOptions<'doughnut'> = {
+  responsive: true,
+  maintainAspectRatio: false,
+  cutout: '55%',
+  plugins: { legend: { ...compactLegend.legend, position: 'bottom' } }
+};
 
 export function Costs() {
-  const state = useStore();
-  const { updateDiscovery, updateCosts } = useStore();
-  const c = counts(state);
-  const cost = useMemo(() => calcCosts(state), [state]);
-  const months = PERIODS.includes(state.roi.period) ? state.roi.period : 12;
+  const store = useStore();
+  const { costs, discovery, updateDiscovery, updateCosts, roi } = store;
+  const c = counts(store);
+  const cost = useMemo(() => calcCosts(store), [store]);
+  const months = PERIODS.includes(roi.period) ? roi.period : 12;
+  const selectedOption = store.solution.selectedOption;
+
+  const snapshots = useMemo(
+    () => Object.fromEntries(OPTIONS.map((o) => [o, optionSnapshot(store, o)])) as Record<SolutionOption, ReturnType<typeof optionSnapshot>>,
+    [store]
+  );
 
   const mixData = {
-    labels: ['Hardware', 'Software', 'Service'],
-    datasets: [{
-      data: ['hardware', 'software', 'service'].map((g) =>
-        Math.round(cost.byGroup[g].once + cost.byGroup[g].monthly)
-      ),
-      backgroundColor: ['#2E86C1', '#C9A227', '#188A5E'],
-      borderWidth: 2,
-    }],
+    labels: GROUPS.map((g) => COST_GROUP_LABEL[g]),
+    datasets: [
+      {
+        data: GROUPS.map((g) => Math.round(cost.byGroup[g].once + cost.byGroup[g].monthly)),
+        backgroundColor: GROUPS.map((g) => GROUP_COLOR[g]),
+        borderWidth: 0
+      }
+    ]
   };
 
-  const optsData = {
-    labels: ['Option A', 'Option B', 'Option C'],
+  const comparisonData = {
+    labels: OPTIONS.map((o) => `Option ${o}`),
     datasets: [
-      { label: 'One-time', data: ['A', 'B', 'C'].map((k) => optionSnapshot(state, k).oneTime), backgroundColor: '#2E86C1' },
-      { label: `Monthly × ${months}`, data: ['A', 'B', 'C'].map((k) => Math.round(optionSnapshot(state, k).monthly * months)), backgroundColor: '#C9A227' },
-    ],
+      {
+        label: 'One-time',
+        data: OPTIONS.map((o) => Math.round(snapshots[o].oneTime)),
+        backgroundColor: '#2E6BE6',
+        borderRadius: 3
+      },
+      {
+        label: `Monthly × ${months}`,
+        data: OPTIONS.map((o) => Math.round(snapshots[o].monthly * months)),
+        backgroundColor: '#C9A227',
+        borderRadius: 3
+      }
+    ]
   };
+
+  const comparisonOptions: ChartOptions<'bar'> = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: compactLegend,
+    scales: { x: { stacked: true }, y: { stacked: true, ...moneyAxis } }
+  };
+
+  const damageEstimate = DAMAGE_RATE[String(discovery.hwCondition || '').split(' ')[0]] ?? DAMAGE_RATE.unknown;
 
   return (
     <div>
-      <div className="mb-4 text-sm text-gray-600">
-        Seluruh asumsi biaya dapat diedit. Pilih <b>model bisnis</b> untuk mengubah struktur pembayaran.
-      </div>
+      <p className="mb-4 max-w-[900px] text-[13px] text-ink-soft">
+        Seluruh asumsi biaya dapat diedit. Kuantitas mengikuti jumlah unit/personel — diubah di sini maupun di Client
+        Discovery. Pilih <b className="text-navy-900">model bisnis</b> untuk mengubah struktur pembayaran: CAPEX, OPEX,
+        atau Hybrid.
+      </p>
 
-      <Card title="Jumlah Unit & Personel">
-        <div className="grid grid-cols-2 gap-4">
-          <Input label="Number of Vehicles" type="number" value={state.discovery.vehicles}
-            onChange={(e) => updateDiscovery('vehicles', Number(e.target.value))} />
-          <Input label="Number of Heavy Equipment" type="number" value={state.discovery.heavyEquipment}
-            onChange={(e) => updateDiscovery('heavyEquipment', Number(e.target.value))} />
-          <Input label="Number of Field Personnel" type="number" value={state.discovery.personnel}
-            onChange={(e) => updateDiscovery('personnel', Number(e.target.value))} />
-          <Input label="Estimasi unit rusak (damaged)" type="number" value={state.costs.damagedUnits}
-            onChange={(e) => updateCosts('damagedUnits', Number(e.target.value))} />
-          <Input label="Unit diganti unit baru (replacement)" type="number" value={state.costs.replacedUnits}
-            onChange={(e) => updateCosts('replacedUnits', Number(e.target.value))} />
-          <Input label="Unit di area blindspot" type="number" value={state.costs.blindspotUnits}
-            onChange={(e) => updateCosts('blindspotUnits', Number(e.target.value))} />
+      <Card title="Jumlah Unit & Personel" hint="sinkron dengan Client Discovery">
+        <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+          <Input
+            label="Number of Vehicles"
+            type="number"
+            min={0}
+            value={discovery.vehicles}
+            onChange={(e) => updateDiscovery('vehicles', Number(e.target.value))}
+          />
+          <Input
+            label="Number of Heavy Equipment"
+            type="number"
+            min={0}
+            value={discovery.heavyEquipment}
+            onChange={(e) => updateDiscovery('heavyEquipment', Number(e.target.value))}
+          />
+          <Input
+            label="Number of Field Personnel"
+            type="number"
+            min={0}
+            value={discovery.personnel}
+            onChange={(e) => updateDiscovery('personnel', Number(e.target.value))}
+          />
+          <Input
+            label="Estimasi unit rusak (damaged)"
+            type="number"
+            min={0}
+            value={costs.damagedUnits}
+            help={`Damage rate ${fmtPct(damageEstimate * 100, 0)} × ${c.unit} unit apabila memakai Hardware Condition`}
+            onChange={(e) => updateCosts('damagedUnits', Number(e.target.value))}
+          />
+          <Input
+            label="Unit diganti unit baru (replacement)"
+            type="number"
+            min={0}
+            value={costs.replacedUnits}
+            help={`Sisa ${c.installFix} unit ditangani perbaikan instalasi & kelistrikan`}
+            onChange={(e) => updateCosts('replacedUnits', Number(e.target.value))}
+          />
+          <Input
+            label="Unit di area blindspot"
+            type="number"
+            min={0}
+            value={costs.blindspotUnits}
+            help="Kuantitas untuk modul komunikasi (store & forward)"
+            onChange={(e) => updateCosts('blindspotUnits', Number(e.target.value))}
+          />
         </div>
       </Card>
 
-      <Card title="Model Bisnis">
-        <div className="flex gap-2 mb-2">
+      <Card title="Model Bisnis" hint="mengubah struktur pembayaran, bukan lingkup pekerjaan">
+        <div className="seg">
           {(['capex', 'opex', 'hybrid'] as const).map((m) => (
             <button
               key={m}
-              className={`px-4 py-2 text-sm font-semibold rounded-lg border ${
-                state.costs.businessModel === m
-                  ? 'bg-white text-navy-900 border-blue shadow'
-                  : 'bg-gray-100 text-gray-600 border-gray-200'
-              }`}
+              type="button"
+              className={`seg-btn ${costs.businessModel === m ? 'seg-btn-on' : ''}`}
+              aria-pressed={costs.businessModel === m}
               onClick={() => updateCosts('businessModel', m)}
             >
               {m.toUpperCase()}
             </button>
           ))}
         </div>
-        <div className="text-xs text-gray-500">
-          {state.costs.businessModel === 'capex' && 'CAPEX: seluruh one-time dibayar di awal.'}
-          {state.costs.businessModel === 'opex' && 'OPEX: one-time diamortisasi ke biaya bulanan.'}
-          {state.costs.businessModel === 'hybrid' && 'Hybrid: hardware di awal (CAPEX); setup/integrasi bulanan.'}
-        </div>
+        <p className="mt-2.5 text-2xs text-ink-soft">
+          {MODEL_NOTE[costs.businessModel]} Skenario manfaat aktif:{' '}
+          <b>{SCENARIOS[roi.scenario].label}</b> — {SCENARIOS[roi.scenario].desc}.
+        </p>
       </Card>
 
-      {(['hardware', 'software', 'service'] as const).map((g) => (
-        <Card key={g} title={COST_GROUP_LABEL[g]}>
+      {GROUPS.map((group) => (
+        <Card key={group} title={COST_GROUP_LABEL[group]} bodyClassName="p-0">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-navy-800 text-white">
+            <table className="tbl min-w-[660px]">
+              <thead>
                 <tr>
-                  <th className="p-2">Aktif</th>
-                  <th className="p-2 text-left">Item Biaya</th>
-                  <th className="p-2 text-right">Harga (IDR)</th>
-                  <th className="p-2 text-right">Qty</th>
-                  <th className="p-2 text-right">Freq</th>
-                  <th className="p-2 text-right">Total</th>
+                  <th className="w-12">Aktif</th>
+                  <th>Item Biaya</th>
+                  <th className="r w-[190px]">Harga (IDR)</th>
+                  <th className="r">Qty</th>
+                  <th className="r">Freq</th>
+                  <th className="r">Total</th>
                 </tr>
               </thead>
               <tbody>
-                {cost.lines.filter((l) => l.g === g).map((l) => {
-                  const lineDef = COST_LINES.find((cl) => cl.id === l.id)!;
-                  return (
-                    <tr key={l.id} className="border-b">
-                      <td className="p-2 text-center">
+                {cost.lines
+                  .filter((l) => l.g === group)
+                  .map((line) => (
+                    <tr key={line.id} className={line.enabled ? '' : 'opacity-60'}>
+                      <td className="text-center">
                         <input
                           type="checkbox"
-                          checked={l.enabled}
-                          onChange={(e) => updateCosts('en_' + l.id, e.target.checked)}
+                          className="accent-blue"
+                          checked={line.enabled}
+                          aria-label={`Aktifkan ${line.l}`}
+                          onChange={(e) => updateCosts('en_' + line.id, e.target.checked)}
                         />
                       </td>
-                      <td className="p-2 font-bold">{l.l}</td>
-                      <td className="p-2">
+                      <td className="!text-navy-900">{line.l}</td>
+                      <td>
                         <input
                           type="number"
-                          className="w-32 px-2 py-1 border rounded text-right text-sm"
-                          value={state.costs[l.id]}
-                          onChange={(e) => updateCosts(l.id, Number(e.target.value))}
+                          className="inp inp-num w-full py-1.5"
+                          min={0}
+                          value={Number(costs[line.id]) || 0}
+                          aria-label={`Harga ${line.l}`}
+                          onChange={(e) => updateCosts(line.id, Number(e.target.value))}
                         />
                       </td>
-                      <td className="p-2 text-right">{l.qty}</td>
-                      <td className="p-2 text-right">
-                        <span className={`text-xs px-2 py-0.5 rounded ${l.freq === 'once' ? 'bg-blue-100 text-blue-800' : 'bg-teal-100 text-teal-800'}`}>
-                          {l.freq === 'once' ? 'One-time' : 'Monthly'}
+                      <td className="r">{line.qty}</td>
+                      <td className="r">
+                        <span className={`chip ${line.freq === 'once' ? 'chip-blue' : 'chip-teal'}`}>
+                          {line.freq === 'once' ? 'One-time' : 'Monthly'}
                         </span>
                       </td>
-                      <td className="p-2 text-right font-bold">{l.enabled ? fmtIDR(l.total) : '—'}</td>
+                      <td className="r font-bold text-navy-900">{line.enabled ? fmtIDR(line.total) : '—'}</td>
                     </tr>
-                  );
-                })}
+                  ))}
               </tbody>
             </table>
           </div>
         </Card>
       ))}
 
-      <div className="grid grid-cols-4 gap-4 mb-6">
-        <KPI label="One-Time Cost" value={fmtIDR(cost.oneTime)} />
-        <KPI label="Monthly Recurring" value={fmtIDR(cost.monthly)} />
-        <KPI label="Annual Recurring" value={fmtIDR(cost.monthly * 12)} />
-        <KPI label={`TCV (${months} bln)`} value={fmtIDR(cost.oneTime + cost.monthly * months)} accent="gold" />
+      <div className="mb-4 grid grid-cols-2 gap-3.5 lg:grid-cols-4">
+        <KPI label="One-Time Cost" value={fmtIDR(cost.oneTime)} sub="CAPEX / setup" />
+        <KPI label="Monthly Recurring" value={fmtIDR(cost.monthly)} sub="subscription & service" />
+        <KPI label="Annual Recurring" value={fmtIDR(cost.monthly * 12)} sub="monthly × 12" />
+        <KPI
+          label={`Total Contract Value (${months} bln)`}
+          value={fmtIDR(cost.oneTime + cost.monthly * months)}
+          accent="gold"
+          sub={selectedOption ? `Opsi aktif: ${selectedOption}` : 'belum ada opsi aktif'}
+        />
       </div>
 
       <Card title="Struktur Biaya & Perbandingan Opsi">
-        <div className="grid grid-cols-2 gap-4">
-          <div className="h-64">
-            <Doughnut data={mixData} options={{ responsive: true, maintainAspectRatio: false, cutout: '55%' }} />
+        <div className="grid gap-4 md:grid-cols-2">
+          <div>
+            <div className="h-[240px]">
+              <Doughnut data={mixData} options={DONUT_OPTIONS} />
+            </div>
+            <p className="mt-2 text-2xs text-ink-muted">
+              Komposisi biaya opsi aktif per kelompok (one-time + monthly digabung).
+            </p>
           </div>
-          <div className="h-64">
-            <Bar
-              data={optsData}
-              options={{
-                responsive: true,
-                maintainAspectRatio: false,
-                scales: { x: { stacked: true }, y: { stacked: true } },
-              }}
-            />
+          <div>
+            <div className="h-[240px]">
+              <Bar data={comparisonData} options={comparisonOptions} />
+            </div>
+            <p className="mt-2 text-2xs text-ink-muted">
+              Perbandingan profil A/B/C: one-time vs biaya berjalan {months} bulan. Nilai terkecil belum tentu
+              termurah — lihat TCO.
+            </p>
           </div>
         </div>
       </Card>
+
+      <Card title="Ringkasan TCO per Opsi" bodyClassName="p-0">
+        <div className="overflow-x-auto">
+          <table className="tbl min-w-[560px]">
+            <thead>
+              <tr>
+                <th>Opsi</th>
+                <th className="r">One-time</th>
+                <th className="r">Monthly</th>
+                <th className="r">Annual</th>
+                <th className="r">TCO {months} bln</th>
+              </tr>
+            </thead>
+            <tbody>
+              {OPTIONS.map((o) => {
+                const snap = snapshots[o];
+                return (
+                  <tr key={o} className={selectedOption === o ? 'bg-blue-50' : ''}>
+                    <th className="!text-left font-bold text-navy-900">
+                      Option {o}
+                      {selectedOption === o && <span className="ml-2 chip chip-blue">aktif</span>}
+                    </th>
+                    <td className="r">{fmtIDR(snap.oneTime)}</td>
+                    <td className="r">{fmtIDR(snap.monthly)}</td>
+                    <td className="r">{fmtShort(snap.annual)}</td>
+                    <td className="r font-bold text-navy-900">{fmtIDR(snap.oneTime + snap.monthly * months)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+
+      <LearnPanel contentKey="costs" title="Costing & TCO" />
+
+      <p className="text-2xs text-ink-muted">
+        Kuantitas dasar yang dipakai engine: {c.unit} unit armada ({c.vehicle} kendaraan + {c.heavy} alat berat),{' '}
+        {c.person} personel, {c.damaged} unit rusak, {c.replaced} unit diganti ({c.replacedVeh} kendaraan /{' '}
+        {c.replacedHeavy} alat berat), {c.installFix} unit perbaikan instalasi, {c.blindspot} unit area blindspot.
+      </p>
     </div>
   );
-}
-
-function optionSnapshot(state: any, opt: 'A' | 'B' | 'C') {
-  const c = counts(state);
-  let oneTime = 0, monthly = 0;
-  COST_LINES.forEach((l) => {
-    const pr = l.prof[opt];
-    if (!pr || !pr[0]) return;
-    const val = pr.length > 1 ? pr[1] : l.def;
-    const basis = l.basis;
-    const qty = basis === 'flat' ? 1 : (c as any)[basis] || 0;
-    if (l.freq === 'once') oneTime += val * qty;
-    else monthly += val * qty;
-  });
-  return { oneTime, monthly };
 }

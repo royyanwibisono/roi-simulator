@@ -88,7 +88,7 @@ export function exportJSON(): void {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
   
-  showToast('✅ Skenario berhasil diekspor');
+  showToast('Skenario berhasil diekspor');
 }
 
 export interface ImportValidation {
@@ -164,7 +164,7 @@ export function validateImport(data: any): ImportValidation {
 export async function importJSONFromFile(file: File): Promise<void> {
   // File size check (max 5MB)
   if (file.size > 5 * 1024 * 1024) {
-    showToast('❌ File terlalu besar (maks 5MB)', 'error');
+    showToast('File terlalu besar (maks 5MB)', 'error');
     return;
   }
   
@@ -177,14 +177,14 @@ export async function importJSONFromFile(file: File): Promise<void> {
         const validation = validateImport(data);
         
         if (!validation.valid) {
-          alert('❌ Impor gagal:\n\n' + validation.errors.join('\n'));
+          alert('Impor gagal:\n\n' + validation.errors.join('\n'));
           reject(new Error('Validation failed'));
           return;
         }
         
         if (validation.warnings.length > 0) {
           const proceed = confirm(
-            '⚠️ Peringatan:\n\n' + 
+            'Peringatan:\n\n' + 
             validation.warnings.join('\n') + 
             '\n\nLanjutkan impor?'
           );
@@ -197,7 +197,7 @@ export async function importJSONFromFile(file: File): Promise<void> {
         // Show preview
         const preview = validation.preview!;
         const confirmed = confirm(
-          `📋 Preview Skenario:\n\n` +
+          `Preview Skenario:\n\n` +
           `Klien: ${preview.client}\n` +
           `Opsi: ${preview.option}\n` +
           `Periode: ${preview.roi}\n` +
@@ -213,17 +213,17 @@ export async function importJSONFromFile(file: File): Promise<void> {
         
         // Apply import
         useStore.getState().importJSON(data);
-        showToast('✅ Skenario berhasil diimpor: ' + preview.client);
+        showToast('Skenario berhasil diimpor: ' + preview.client);
         resolve();
         
       } catch (err) {
-        alert('❌ File bukan JSON yang valid');
+        alert('File bukan JSON yang valid');
         reject(err);
       }
     };
     
     reader.onerror = () => {
-      alert('❌ Gagal membaca file');
+      alert('Gagal membaca file');
       reject(new Error('File read error'));
     };
     
@@ -244,29 +244,27 @@ export function triggerImportDialog(): void {
   input.click();
 }
 
-// Toast helper
+const TOAST_DURATION_MS = 3000;
+const TOAST_FADE_MS = 300;
+
+/** Transient confirmation toast, styled with the app's design tokens. */
 function showToast(message: string, type: 'success' | 'error' = 'success'): void {
   const toast = document.createElement('div');
-  toast.style.cssText = `
-    position: fixed;
-    bottom: 24px;
-    right: 24px;
-    background: ${type === 'error' ? '#C4423F' : '#16294B'};
-    color: white;
-    padding: 12px 20px;
-    border-radius: 10px;
-    font-size: 13px;
-    box-shadow: 0 8px 30px rgba(7,13,24,.4);
-    z-index: 9999;
-    animation: slideIn 0.3s ease;
-  `;
+  toast.setAttribute('role', 'status');
+  toast.setAttribute('aria-live', 'polite');
+  toast.className = [
+    'fixed bottom-6 right-6 z-[9999] max-w-[min(380px,90vw)] rounded-card px-5 py-3',
+    'text-[13px] text-white shadow-pop transition-opacity duration-300',
+    'border-l-[3px]',
+    type === 'error' ? 'bg-neg border-white/30' : 'bg-navy-800 border-gold'
+  ].join(' ');
   toast.textContent = message;
   document.body.appendChild(toast);
-  setTimeout(() => {
+
+  window.setTimeout(() => {
     toast.style.opacity = '0';
-    toast.style.transition = 'opacity 0.3s';
-    setTimeout(() => toast.remove(), 300);
-  }, 3000);
+    window.setTimeout(() => toast.remove(), TOAST_FADE_MS);
+  }, TOAST_DURATION_MS);
 }
 
 // Export to CSV (discovery data only)
@@ -296,10 +294,5 @@ export function exportDiscoveryCSV(): void {
   a.download = `toho-discovery-${new Date().toISOString().slice(0, 10)}.csv`;
   a.click();
   URL.revokeObjectURL(url);
-  showToast('✅ Discovery data diekspor sebagai CSV');
-}
-
-// Print current view as PDF
-export function printCurrentView(): void {
-  window.print();
+  showToast('Discovery data diekspor sebagai CSV');
 }

@@ -1,22 +1,25 @@
-import React from 'react';
+import type { ReactNode } from 'react';
 
 interface CardProps {
   title?: string;
   hint?: string;
-  children: React.ReactNode;
+  actions?: ReactNode;
+  bodyClassName?: string;
   className?: string;
+  children: ReactNode;
 }
 
-export function Card({ title, hint, children, className = '' }: CardProps) {
+export function Card({ title, hint, actions, bodyClassName = '', className = '', children }: CardProps) {
   return (
-    <div className={`card mb-4 ${className}`}>
-      {title && (
-        <div className="flex items-center gap-2 px-4 py-3 border-b border-gray-100">
-          <h3 className="text-base font-bold text-navy-900">{title}</h3>
-          {hint && <span className="text-xs text-gray-500">{hint}</span>}
-        </div>
+    <section className={`card ${className}`}>
+      {(title || actions) && (
+        <header className="card-h">
+          {title && <h3>{title}</h3>}
+          {hint && <span className="text-2xs text-ink-muted">{hint}</span>}
+          {actions && <div className="ml-auto flex items-center gap-2">{actions}</div>}
+        </header>
       )}
-      <div className="p-4">{children}</div>
-    </div>
+      <div className={`card-b ${bodyClassName}`}>{children}</div>
+    </section>
   );
 }

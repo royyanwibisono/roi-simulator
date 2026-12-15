@@ -1,138 +1,135 @@
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
+import { Bar, Chart, Doughnut } from 'react-chartjs-2';
+import type { ChartOptions } from 'chart.js';
 import { useStore } from '../../store/useStore';
 import { Card } from '../ui/Card';
 import { KPI } from '../ui/KPI';
 import { Input } from '../ui/Input';
-import { Select } from '../ui/Select';
-import { Button } from '../ui/Button';
-import { BENEFIT_DEFS, SCENARIOS, PERIODS, COVERAGE_DEF } from '../../utils/constants';
-import { fmtIDR, fmtShort, fmtPct } from '../../utils/formatters';
-import { calcROI } from '../../utils/calculations';
-import { Bar, Doughnut } from 'react-chartjs-2';
-import {
-  Chart as ChartJS, CategoryScale, LinearScale, BarElement, ArcElement, LineElement, PointElement, Tooltip, Legend,
-} from 'chart.js';
+import { LearnPanel } from '../ui/LearnPanel';
+import { ConfidenceChip } from '../ui/Chip';
+import { BENEFIT_DEFS, COVERAGE_DEF, PERIODS, SCENARIOS } from '../../utils/constants';
+import type { BenefitDef, Confidence, SolutionOption } from '../../utils/constants';
+import { calcROI, roiScenarioList } from '../../utils/calculations';
+import { fmtIDR, fmtPct } from '../../utils/formatters';
+import { PALETTE, compactLegend, moneyAxis, percentAxis } from '../../utils/charts';
+import type { BarLineData } from '../../utils/charts';
 
-ChartJS.register(CategoryScale, LinearScale, BarElement, ArcElement, LineElement, PointElement, Tooltip, Legend);
+const OPTIONS: SolutionOption[] = ['A', 'B', 'C'];
+const CONFIDENCE_LEVELS: Confidence[] = ['high', 'medium', 'low'];
+const SHORT_LABEL: Record<string, string> = { 'Reduced ': '', 'Improved ': '', 'Better ': '' };
+
+function shortenBenefit(label: string): string {
+  return Object.keys(SHORT_LABEL).reduce((acc, prefix) => acc.replace(prefix, ''), label);
+}
 
 export function ROI() {
-  const state = useStore();
-  const { updateROI } = useStore();
-  const [covEditOpt, setCovEditOpt] = useState<'A' | 'B' | 'C'>(state.solution.selectedOption || 'B');
-  const r = useMemo(() => calcROI(state), [state]);
+  const store = useStore();
+  const { roi, solution, updateROI } = store;
+  const [coverageOption, setCoverageOption] = useState<SolutionOption>(
+    solution.selectedOption ?? 'B'
+  );
+  const r = useMemo(() => calcROI(store), [store]);
+  const scenarioResults = useMemo(() => roiScenarioList(store), [store]);
+  const activeOption: SolutionOption = solution.selectedOption ?? 'B';
 
-  const cashData: any = {
-    labels: r.cash.map((c) => `B${c.m}`),
+  const cashData: BarLineData = {
+    labels: r.cash.map((row) => `B${row.m}`),
     datasets: [
       {
         label: 'Net cash flow',
-        data: r.cash.map((c) => c.net),
-        backgroundColor: r.cash.map((c) => (c.net >= 0 ? 'rgba(24,138,94,.55)' : 'rgba(196,66,63,.55)')),
+        data: r.cash.map((row) => Math.round(row.net)),
+        backgroundColor: r.cash.map((row) => (row.net >= 0 ? 'rgba(24,138,94,.55)' : 'rgba(196,66,63,.55)')),
+        borderRadius: 2
       },
       {
         label: 'Cumulative',
-        data: r.cash.map((c) => c.cum),
-        type: 'line',
+        data: r.cash.map((row) => Math.round(row.cum)),
+        type: 'line' as const,
         borderColor: '#C9A227',
-        backgroundColor: '#C9A227',
+        backgroundColor: 'transparent',
         tension: 0.3,
         pointRadius: 2,
-        borderWidth: 2,
-        fill: false,
-      },
-    ],
+        borderWidth: 2
+      }
+    ]
   };
 
-  const benIds = Object.keys(r.benefitShare);
-  const benData = {
-    labels: benIds.map((id) => BENEFIT_DEFS.find((b) => b.id === id)?.l || id),
-    datasets: [{
-      data: benIds.map((id) => Math.round(r.benefitShare[id] * 100)),
-      backgroundColor: ['#188A5E', '#C9A227', '#2E86C1', '#7D3C98', '#CA6F1E', '#1ABC9C', '#E74C3C', '#5D6D7E'],
-    }],
+  const benefitIds = Object.keys(r.benefitShare);
+  const benefitData = {
+    labels: benefitIds.map((id) => BENEFIT_DEFS.find((b) => b.id === id)?.l ?? id),
+    datasets: [
+      {
+        data: benefitIds.map((id) => Math.round(r.benefitShare[id] * 100)),
+        backgroundColor: PALETTE,
+        borderWidth: 0
+      }
+    ]
   };
 
-  const scenData = {
-    labels: Object.values(SCENARIOS).map((s) => s.label),
-    datasets: [{
-      label: 'ROI %',
-      data: Object.keys(SCENARIOS).map((k) => Math.round(calcROI({ ...state, roi: { ...state.roi, scenario: k as any } } as any).roiPct)),
-      backgroundColor: Object.keys(SCENARIOS).map((k) => {
-        const roi = calcROI({ ...state, roi: { ...state.roi, scenario: k as any } } as any).roiPct;
-        return roi >= 0 ? 'rgba(24,138,94,.6)' : 'rgba(196,66,63,.6)';
-      }),
-    }],
+  const scenarioData = {
+    labels: scenarioResults.map((s) => s.label),
+    datasets: [
+      {
+        label: 'ROI %',
+        data: scenarioResults.map((s) => Math.round(s.roiPct)),
+        backgroundColor: scenarioResults.map((s) =>
+          s.roiPct >= 0 ? 'rgba(24,138,94,.6)' : 'rgba(196,66,63,.6)'
+        ),
+        borderRadius: 3
+      }
+    ]
+  };
+
+  const cashOptions: ChartOptions<'bar'> = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: compactLegend,
+    scales: { y: moneyAxis }
+  };
+
+  const scenarioOptions: ChartOptions<'bar'> = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: { y: percentAxis }
+  };
+
+  const donutOptions: ChartOptions<'doughnut'> = {
+    responsive: true,
+    maintainAspectRatio: false,
+    cutout: '52%',
+    plugins: { legend: { ...compactLegend.legend, position: 'right' } }
+  };
+
+  const updateBenefit = (def: BenefitDef, patch: Record<string, unknown>) => {
+    updateROI('b', { ...roi.b, [def.id]: { ...roi.b[def.id], ...patch } });
+  };
+
+  const setCoverage = (index: number, value: number) => {
+    const coverage = { ...roi.coverage };
+    coverage[coverageOption] = [...(coverage[coverageOption] ?? COVERAGE_DEF[coverageOption])];
+    coverage[coverageOption][index] = value;
+    updateROI('coverage', coverage);
   };
 
   return (
     <div>
-      <div className="mb-4 text-sm text-gray-600">
-        Mengukur manfaat finansial bagi <b>KLIEN</b> — terpisah dari profit TOHO.
-      </div>
-
-            <Card title="Cakupan Manfaat per Opsi (Coverage)">
-        <div className="mb-4">
-          <label className="text-xs font-semibold text-gray-600">Opsi yang diedit cakupannya</label>
-          <div className="flex gap-2 mt-1">
-            {(['A', 'B', 'C'] as const).map(k => (
-              <Button
-                key={k}
-                variant={covEditOpt === k ? 'primary' : 'ghost'}
-                size="sm"
-                onClick={() => setCovEditOpt(k)}
-              >
-                Opsi {k}
-              </Button>
-            ))}
-          </div>
-          <div className="text-xs text-gray-500 mt-2">
-            Perhitungan ROI saat ini memakai cakupan <b>Opsi {state.solution.selectedOption || 'B'}</b> (opsi aktif di Solution Mapping).
-          </div>
-        </div>
-        <div className="grid grid-cols-2 gap-4">
-          {BENEFIT_DEFS.map((b, i) => (
-            <div key={b.id}>
-              <label className="text-xs font-semibold text-gray-600">{b.l} (%)</label>
-              <input
-                type="number"
-                min={0}
-                max={100}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm text-right"
-                value={state.roi.coverage[covEditOpt]?.[i] ?? 100}
-                onChange={(e) => {
-                  const newCoverage = { ...state.roi.coverage };
-                  newCoverage[covEditOpt] = [...(newCoverage[covEditOpt] || COVERAGE_DEF[covEditOpt])];
-                  newCoverage[covEditOpt][i] = Number(e.target.value);
-                  updateROI('coverage', newCoverage);
-                }}
-              />
-            </div>
-          ))}
-        </div>
-        <label className="flex items-center gap-2 mt-4 text-sm">
-          <input
-            type="checkbox"
-            checked={state.roi.b.visibility?.monetize || false}
-            onChange={(e) => updateROI('b', {
-              ...state.roi.b,
-              visibility: { ...state.roi.b.visibility, monetize: e.target.checked }
-            })}
-          />
-          <span>Monetisasi "Improved Asset Visibility" — hanya bila ada dasar konversi terverifikasi</span>
-        </label>
-      </Card>
+      <p className="mb-4 max-w-[900px] text-[13px] text-ink-soft">
+        Mengukur manfaat finansial bagi <b className="text-navy-900">KLIEN</b> — terpisah dari profit TOHO. Setiap
+        kategori manfaat memerlukan baseline, persentase improvement, sumber data, dan tingkat keyakinan.
+      </p>
 
       <Card title="Parameter Simulasi">
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid gap-4 lg:grid-cols-2">
           <div>
-            <label className="text-xs font-semibold text-gray-600">Simulation Period</label>
-            <div className="flex gap-2 mt-1">
+            <span className="lbl">Simulation Period</span>
+            <div className="seg">
               {PERIODS.map((p) => (
                 <button
                   key={p}
-                  className={`px-3 py-1.5 text-sm rounded-lg border ${
-                    state.roi.period === p ? 'bg-white border-blue shadow' : 'bg-gray-100 border-gray-200'
-                  }`}
+                  type="button"
+                  className={`seg-btn ${roi.period === p ? 'seg-btn-on' : ''}`}
+                  aria-pressed={roi.period === p}
                   onClick={() => updateROI('period', p)}
                 >
                   {p} bln
@@ -141,167 +138,260 @@ export function ROI() {
             </div>
           </div>
           <div>
-            <label className="text-xs font-semibold text-gray-600">Scenario</label>
-            <div className="flex gap-2 mt-1">
-              {Object.entries(SCENARIOS).map(([k, v]) => (
+            <span className="lbl">Scenario (multiplier persentase manfaat)</span>
+            <div className="seg flex-wrap">
+              {Object.entries(SCENARIOS).map(([key, value]) => (
                 <button
-                  key={k}
-                  className={`px-3 py-1.5 text-sm rounded-lg border ${
-                    state.roi.scenario === k ? 'bg-white border-blue shadow' : 'bg-gray-100 border-gray-200'
-                  }`}
-                  onClick={() => updateROI('scenario', k)}
+                  key={key}
+                  type="button"
+                  className={`seg-btn ${roi.scenario === key ? 'seg-btn-on' : ''}`}
+                  aria-pressed={roi.scenario === key}
+                  title={value.desc}
+                  onClick={() => updateROI('scenario', key)}
                 >
-                  {v.label}
+                  {value.label} ×{value.mult}
                 </button>
               ))}
             </div>
           </div>
           <Input
-            label="Discount Rate (%)"
+            label="Discount Rate (%) — tahunan, untuk NPV"
             type="number"
-            value={state.roi.discountRate}
+            min={0}
+            max={50}
+            value={roi.discountRate}
             onChange={(e) => updateROI('discountRate', Number(e.target.value))}
           />
-          <label className="flex items-center gap-2 text-sm">
+          <label className="flex items-start gap-2 self-end text-[13px] text-ink-soft">
             <input
               type="checkbox"
-              checked={state.roi.rampUp}
+              className="mt-1 accent-blue"
+              checked={roi.rampUp}
               onChange={(e) => updateROI('rampUp', e.target.checked)}
             />
-            Terapkan ramp-up 3 bulan pertama (50%, 75%, 100%)
+            <span>
+              Terapkan ramp-up 3 bulan pertama (50% → 75% → 100%)
+              <span className="mt-0.5 block text-2xs text-ink-muted">
+                Manfaat tidak langsung penuh karena perubahan proses butuh waktu.
+              </span>
+            </span>
           </label>
         </div>
       </Card>
 
-      <Card title="Business Benefit Calculation">
+      <Card
+        title="Cakupan Manfaat per Opsi (Coverage)"
+        hint="berapa persen potensi manfaat yang benar-benar terwujud pada tiap opsi"
+      >
+        <div className="mb-3 flex flex-wrap items-center gap-3">
+          <div className="seg">
+            {OPTIONS.map((k) => (
+              <button
+                key={k}
+                type="button"
+                className={`seg-btn ${coverageOption === k ? 'seg-btn-on' : ''}`}
+                aria-pressed={coverageOption === k}
+                onClick={() => setCoverageOption(k)}
+              >
+                Opsi {k}
+                {activeOption === k && <span className="ml-1.5 text-2xs text-blue">dipakai</span>}
+              </button>
+            ))}
+          </div>
+          <p className="text-2xs text-ink-muted">
+            Perhitungan ROI memakai cakupan <b>Opsi {activeOption}</b> (opsi aktif di Solution Mapping). Nilai
+            ×cakupan tampil di kolom “Cov” pada tabel manfaat.
+          </p>
+        </div>
+
+        <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+          {BENEFIT_DEFS.map((b, i) => (
+            <Input
+              key={b.id}
+              label={`${shortenBenefit(b.l)} (%)`}
+              type="number"
+              min={0}
+              max={100}
+              value={roi.coverage[coverageOption]?.[i] ?? 100}
+              onChange={(e) => setCoverage(i, Number(e.target.value))}
+            />
+          ))}
+        </div>
+
+        <label className="mt-3 flex items-start gap-2 text-[13px] text-ink-soft">
+          <input
+            type="checkbox"
+            className="mt-1 accent-blue"
+            checked={roi.b.visibility?.monetize ?? false}
+            onChange={(e) => updateBenefit(BENEFIT_DEFS[BENEFIT_DEFS.length - 1], { monetize: e.target.checked })}
+          />
+          <span>
+            Monetisasi “Improved Asset Visibility”
+            <span className="mt-0.5 block text-2xs text-ink-muted">
+              Hanya aktifkan bila ada dasar konversi terverifikasi — default tetap non-finansial.
+            </span>
+          </span>
+        </label>
+      </Card>
+
+      <Card title="Business Benefit Calculation" bodyClassName="p-0">
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-navy-800 text-white">
+          <table className="tbl min-w-[860px]">
+            <thead>
               <tr>
-                <th className="p-2">Aktif</th>
-                <th className="p-2 text-left">Manfaat</th>
-                <th className="p-2 text-left">Baseline & Konversi</th>
-                <th className="p-2 text-right">Per Bulan</th>
-                <th className="p-2">Confidence</th>
+                <th className="w-12">Aktif</th>
+                <th>Manfaat &amp; Formula</th>
+                <th className="w-[320px]">Baseline &amp; Konversi</th>
+                <th className="r">Cov</th>
+                <th className="r">Per Bulan</th>
+                <th className="r">Confidence</th>
               </tr>
             </thead>
             <tbody>
               {BENEFIT_DEFS.map((b) => {
-                const st = state.roi.b[b.id];
+                const st = roi.b[b.id];
                 const row = r.ben.find((x) => x.id === b.id);
                 return (
-                  <tr key={b.id} className="border-b">
-                    <td className="p-2 text-center">
+                  <tr key={b.id}>
+                    <td className="text-center">
                       <input
                         type="checkbox"
-                        checked={st?.en || false}
-                        onChange={(e) => updateROI('b', { ...state.roi.b, [b.id]: { ...st, en: e.target.checked } })}
+                        className="accent-blue"
+                        checked={st?.en ?? false}
+                        aria-label={`Aktifkan ${b.l}`}
+                        onChange={(e) => updateBenefit(b, { en: e.target.checked })}
                       />
                     </td>
-                    <td className="p-2">
-                      <b>{b.l}</b>
-                      {b.nonFin && <div className="text-xs text-teal-700">Non-Financial</div>}
-                      <div className="text-xs text-gray-500">{b.formula}</div>
+                    <td>
+                      <b className="text-navy-900">{b.l}</b>
+                      {b.nonFin && <span className="ml-2 chip chip-teal">Non-Finansial</span>}
+                      <div className="mt-0.5 text-2xs text-ink-muted">{b.formula}</div>
                     </td>
-                    <td className="p-2">
-                      {b.fields.map((fl) => (
-                        <div key={fl.k} className="mb-1">
-                          <label className="text-xs text-gray-600">{fl.l}</label>
-                          <input
-                            type="number"
-                            className="w-full px-2 py-1 border rounded text-sm text-right"
-                            value={st?.f?.[fl.k] ?? fl.d}
-                            onChange={(e) =>
-                              updateROI('b', {
-                                ...state.roi.b,
-                                [b.id]: { ...st, f: { ...st?.f, [fl.k]: Number(e.target.value) } },
-                              })
-                            }
-                          />
+                    <td>
+                      {b.fields.map((field) => (
+                        <div key={field.k} className="mb-1.5 last:mb-0">
+                          <span className="block text-2xs text-ink-muted">{field.l}</span>
+                          {field.t === 'area' ? (
+                            <textarea
+                              className="inp min-h-[54px] text-2xs"
+                              value={String(st?.f?.[field.k] ?? '')}
+                              onChange={(e) => updateBenefit(b, { f: { ...st?.f, [field.k]: e.target.value } })}
+                            />
+                          ) : (
+                            <input
+                              type="number"
+                              className="inp inp-num py-1.5 text-2xs"
+                              value={Number(st?.f?.[field.k] ?? 0)}
+                              onChange={(e) => updateBenefit(b, { f: { ...st?.f, [field.k]: Number(e.target.value) } })}
+                            />
+                          )}
                         </div>
                       ))}
                     </td>
-                    <td className="p-2 text-right font-bold">{row ? fmtIDR(row.monthly) : '—'}</td>
-                    <td className="p-2">
+                    <td className="r">{row ? Math.round(row.cov * 100) : 100}%</td>
+                    <td className="r font-bold text-navy-900">{row && row.monthly > 0 ? fmtIDR(row.monthly) : '—'}</td>
+                    <td className="r">
                       <select
-                        className="px-2 py-1 border rounded text-xs"
-                        value={st?.conf || 'medium'}
-                        onChange={(e) => updateROI('b', { ...state.roi.b, [b.id]: { ...st, conf: e.target.value as any } })}
+                        className="rounded-md border border-line bg-white px-1.5 py-1 text-2xs"
+                        value={st?.conf ?? 'medium'}
+                        aria-label={`Confidence ${b.l}`}
+                        onChange={(e) => updateBenefit(b, { conf: e.target.value })}
                       >
-                        <option value="high">HIGH</option>
-                        <option value="medium">MEDIUM</option>
-                        <option value="low">LOW</option>
+                        {CONFIDENCE_LEVELS.map((level) => (
+                          <option key={level} value={level}>
+                            {level.toUpperCase()}
+                          </option>
+                        ))}
                       </select>
+                      <div className="mt-1 flex justify-end">
+                        <ConfidenceChip conf={st?.conf ?? 'medium'} />
+                      </div>
                     </td>
                   </tr>
                 );
               })}
             </tbody>
             <tfoot>
-              <tr className="bg-blue-50">
-                <td colSpan={3} className="p-2 font-bold">Total manfaat monetisasi</td>
-                <td className="p-2 text-right font-bold">{fmtIDR(r.benMonthlyTotal)}</td>
-                <td></td>
+              <tr>
+                <td colSpan={4}>Total manfaat monetisasi per bulan</td>
+                <td className="r">{fmtIDR(r.benMonthlyTotal)}</td>
+                <td />
               </tr>
             </tfoot>
           </table>
         </div>
       </Card>
 
-      <div className="grid grid-cols-4 gap-4 mb-6">
+      <div className="mb-4 grid grid-cols-2 gap-3.5 lg:grid-cols-4">
         <KPI label="Initial Investment" value={fmtIDR(r.initial)} sub={r.model.toUpperCase()} />
         <KPI label="TCO" value={fmtIDR(r.tco)} sub={`${r.months} bulan`} accent="purple" />
-        <KPI label="Total Benefit" value={fmtIDR(r.totalBenefit)} accent="teal" />
-        <KPI label="Net Benefit" value={fmtIDR(r.netBenefit)} accent="green" />
-        <KPI label="ROI" value={fmtPct(r.roiPct, 0)} accent={r.roiPct >= 0 ? 'green' : 'red'} />
-        <KPI label="Payback" value={r.payback ? `${r.payback} bulan` : `≥ ${r.months} bln`} accent="gold" />
-        <KPI label="NPV" value={fmtIDR(r.npv)} sub={`@ ${fmtPct(state.roi.discountRate, 0)}`} />
-        <KPI label="Monthly Cost" value={fmtIDR(r.monthly)} />
-      </div>
-
-      <Card title="Cash Flow & Payback">
-        <div className="h-64">
-          <Bar
-            data={cashData}
-            options={{
-              responsive: true,
-              maintainAspectRatio: false,
-              scales: { y: { ticks: { callback: (v) => fmtShort(v as number) } } },
-            }}
-          />
-        </div>
-      </Card>
-
-      <div className="grid grid-cols-2 gap-4">
-        <Card title="Komposisi Manfaat">
-          <div className="h-64">
-            <Doughnut data={benData} options={{ responsive: true, maintainAspectRatio: false }} />
-          </div>
-        </Card>
-        <Card title="ROI per Skenario">
-          <div className="h-64">
-            <Bar
-              data={scenData}
-              options={{
-                responsive: true,
-                maintainAspectRatio: false,
-                scales: { y: { ticks: { callback: (v) => v + '%' } } },
-              }}
-            />
-          </div>
-        </Card>
+        <KPI label="Total Benefit" value={fmtIDR(r.totalBenefit)} sub="selama periode" accent="teal" />
+        <KPI label="Net Benefit" value={fmtIDR(r.netBenefit)} sub="benefit − TCO" accent="green" />
+        <KPI
+          label="ROI"
+          value={fmtPct(r.roiPct, 0)}
+          sub={SCENARIOS[r.scenario].label}
+          accent={r.roiPct >= 0 ? 'green' : 'red'}
+        />
+        <KPI
+          label="Payback"
+          value={r.payback ? `${r.payback} bulan` : `≥ ${r.months} bln`}
+          sub={r.ramp ? 'dengan ramp-up' : 'tanpa ramp-up'}
+          accent="gold"
+        />
+        <KPI label="NPV" value={fmtIDR(r.npv)} sub={`@ ${fmtPct(roi.discountRate, 0)} per tahun`} />
+        <KPI label="Monthly Cost" value={fmtIDR(r.monthly)} sub="biaya berjalan" />
       </div>
 
       {r.roiPct < 0 && (
-        <div className="bg-red-100 border-l-4 border-red p-4 rounded-r-lg mt-4">
-          <b>ROI negatif</b> — pertimbangkan: kurangi scope, validasi baseline, negosiasi subscription, atau mulai pilot project.
+        <div className="banner banner-err">
+          <span>
+            <b>ROI negatif.</b> Pertimbangkan: kurangi scope, validasi baseline manfaat, negosiasi subscription, atau
+            mulai dari pilot project.
+          </span>
         </div>
       )}
-      {!r.payback && r.roiPct >= 0 && (
-        <div className="bg-amber-100 border-l-4 border-amber p-4 rounded-r-lg mt-4">
-          <b>Payback tidak tercapai</b> dalam {r.months} bulan. Perpanjang periode atau turunkan scope.
+      {r.payback === null && r.roiPct >= 0 && (
+        <div className="banner banner-warn">
+          <span>
+            <b>Payback tidak tercapai dalam {r.months} bulan.</b> Perpanjang periode simulasi atau turunkan scope.
+          </span>
         </div>
       )}
+
+      <Card title="Cash Flow & Payback">
+        <div className="h-[260px]">
+          <Chart<'bar' | 'line'> type="bar" data={cashData} options={cashOptions} />
+        </div>
+        <p className="mt-2 text-2xs text-ink-muted">
+          Payback = bulan pertama cumulative net cash flow mencapai ≥ 0. Ramp-up (bila aktif) menunda titik ini secara
+          realistis.
+        </p>
+      </Card>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <Card title="Komposisi Manfaat">
+          <div className="h-[250px]">
+            {benefitIds.length ? (
+              <Doughnut data={benefitData} options={donutOptions} />
+            ) : (
+              <p className="text-[13px] text-ink-muted">
+                Belum ada manfaat yang menghasilkan nilai — isi baseline pada tabel manfaat.
+              </p>
+            )}
+          </div>
+        </Card>
+        <Card title="ROI per Skenario">
+          <div className="h-[250px]">
+            <Bar data={scenarioData} options={scenarioOptions} />
+          </div>
+          <p className="mt-2 text-2xs text-ink-muted">
+            Skenario hanya mengskalakan persentase improvement, bukan biaya. Sajikan Conservative sebagai rentang bawah.
+          </p>
+        </Card>
+      </div>
+
+      <LearnPanel contentKey="roi" title="ROI Klien — Formula & Contoh" />
     </div>
   );
 }

@@ -2,42 +2,388 @@
 @tailwind components;
 @tailwind utilities;
 
-body {
-  font-family: 'Segoe UI', system-ui, -apple-system, Roboto, 'Helvetica Neue', Arial, sans-serif;
-  -webkit-font-smoothing: antialiased;
-  background-color: #F1F4F9;
-  color: #152238;
-  line-height: 1.55;
+@layer base {
+  html {
+    font-size: 15px;
+  }
+
+  body {
+    @apply bg-paper text-ink font-sans antialiased;
+    line-height: 1.55;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-display text-navy-900;
+    line-height: 1.3;
+  }
+
+  /* Every figure in this product is a ledger entry: align the columns. */
+  th,
+  td,
+  output {
+    font-variant-numeric: tabular-nums;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-blue;
+  }
+
+  ::selection {
+    background: #cfe0ff;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.001ms !important;
+      transition-duration: 0.001ms !important;
+    }
+  }
 }
 
 @layer components {
+  /* ---------- Surface ---------- */
+  .card {
+    @apply bg-white border border-line rounded-card mb-4 overflow-hidden;
+  }
+
+  .card-h {
+    @apply flex items-center gap-2.5 flex-wrap px-[18px] py-[14px] border-b border-line-soft;
+  }
+
+  .card-h h3 {
+    @apply text-[15px] font-bold;
+  }
+
+  .card-b {
+    @apply p-[18px];
+  }
+
+  .sec-title {
+    @apply flex items-center gap-2.5 text-[15px] font-bold text-navy-900 mt-6 mb-3;
+  }
+
+  .sec-title::before {
+    content: '';
+    @apply block w-[5px] h-[18px] rounded-sm bg-gold shrink-0;
+  }
+
+  /* ---------- Controls ---------- */
   .btn {
-    @apply inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-lg transition-colors;
+    @apply inline-flex items-center justify-center gap-2 px-3.5 py-2 text-[13px] font-semibold rounded-lg border transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .btn-sm {
+    @apply px-2.5 py-1.5 text-xs;
+  }
+
+  .btn-block {
+    @apply w-full;
   }
 
   .btn-primary {
-    @apply bg-blue text-white border border-blue-600 hover:bg-blue-600;
+    @apply bg-blue text-white border-blue-600 hover:bg-blue-600;
   }
 
   .btn-gold {
-    @apply bg-gold text-navy-950 border border-gold-600 hover:bg-gold-600 hover:text-white;
+    @apply bg-gold text-navy-950 border-gold-600 hover:bg-gold-600 hover:text-white;
   }
 
   .btn-ghost {
-    @apply bg-white text-gray-600 border border-gray-200 hover:bg-gray-50;
+    @apply bg-white text-ink-soft border-line hover:bg-blue-50 hover:text-navy-900 hover:border-blue;
   }
 
-  .card {
-    @apply bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden;
+  .btn-quiet {
+    @apply bg-white/5 text-gray-300 border-white/10 hover:bg-white/10 hover:text-white;
   }
 
+  .btn-danger {
+    @apply bg-white text-neg border-line hover:bg-neg-100 hover:border-neg/40;
+  }
+
+  .lbl {
+    @apply block text-2xs font-semibold text-ink-muted mb-1;
+  }
+
+  .inp {
+    @apply w-full px-2.5 py-2 bg-white border border-line rounded-lg text-[13px] text-ink transition-shadow;
+  }
+
+  .inp:focus {
+    @apply outline-none border-blue ring-2 ring-blue/20;
+  }
+
+  .inp-num {
+    @apply text-right font-num;
+  }
+
+  .inp-flag {
+    @apply bg-gold-100/60 border-gold/50;
+  }
+
+  .seg {
+    @apply inline-flex gap-1 p-1 bg-paper border border-line rounded-lg;
+  }
+
+  .seg-btn {
+    @apply px-3 py-1.5 text-xs font-semibold rounded-md text-ink-soft transition-colors duration-150;
+  }
+
+  .seg-btn:hover {
+    @apply text-navy-900;
+  }
+
+  .seg-btn-on {
+    @apply bg-white text-navy-900 shadow-[0_1px_2px_rgba(16,30,56,.12)];
+  }
+
+  /* ---------- Chips & badges ---------- */
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-2xs font-bold tracking-[0.01em] whitespace-nowrap;
+  }
+
+  .badge {
+    @apply inline-flex items-center rounded-md px-1.5 py-0.5 text-2xs font-bold uppercase tracking-wide;
+  }
+
+  .chip-blue {
+    @apply bg-blue-100 text-[#254e9e];
+  }
+  .chip-green {
+    @apply bg-pos-100 text-[#12684a];
+  }
+  .chip-amber {
+    @apply bg-warn-100 text-[#8a5310];
+  }
+  .chip-red {
+    @apply bg-neg-100 text-[#95302e];
+  }
+  .chip-purple {
+    @apply bg-royal-100 text-[#553a80];
+  }
+  .chip-teal {
+    @apply bg-surf-100 text-[#0b6a74];
+  }
+  .chip-gold {
+    @apply bg-gold-100 text-[#7d6314];
+  }
+  .chip-gray {
+    @apply bg-[#EDF1F7] text-[#51617c];
+  }
+  .chip-navy {
+    @apply bg-navy-800 text-white;
+  }
+
+  /* ---------- KPI strip ---------- */
   .kpi {
-    @apply bg-white border border-gray-200 rounded-xl shadow-sm p-4 border-t-4;
+    @apply bg-white border border-line rounded-card px-4 py-3.5 border-t-[3px] border-t-blue;
+  }
+
+  .kpi-gold {
+    @apply border-t-gold;
+  }
+  .kpi-green {
+    @apply border-t-pos;
+  }
+  .kpi-red {
+    @apply border-t-neg;
+  }
+  .kpi-teal {
+    @apply border-t-surf;
+  }
+  .kpi-purple {
+    @apply border-t-royal;
+  }
+
+  .kpi-label {
+    @apply flex items-center gap-1.5 text-2xs font-semibold text-ink-muted;
+  }
+
+  .kpi-value {
+    @apply mt-1 text-[21px] font-extrabold text-navy-900 font-num leading-tight break-words;
+  }
+
+  .kpi-sub {
+    @apply mt-0.5 text-2xs text-ink-muted;
+  }
+
+  /* ---------- Tables ---------- */
+  .tbl {
+    @apply w-full text-[13px] border-collapse;
+  }
+
+  .tbl thead th {
+    @apply bg-navy-800 text-white/90 text-left text-2xs font-semibold px-2.5 py-2 whitespace-nowrap;
+  }
+
+  .tbl tbody td,
+  .tbl tbody th {
+    @apply border-b border-line-soft px-2.5 py-2 align-top text-ink-soft;
+  }
+
+  .tbl tbody tr:hover td {
+    @apply bg-blue-50/60;
+  }
+
+  .tbl .r {
+    @apply text-right font-num whitespace-nowrap;
+  }
+
+  .tbl tfoot td {
+    @apply bg-blue-50 px-2.5 py-2 font-bold text-navy-900;
+  }
+
+  /* ---------- Banners ---------- */
+  .banner {
+    @apply flex items-start gap-2.5 rounded-card border px-4 py-3 text-[13px] mb-4;
+  }
+
+  .banner b {
+    @apply text-navy-900;
+  }
+
+  .banner-gold {
+    @apply bg-gold-100 border-[#E4D394] text-[#5f4a0d];
+  }
+  .banner-info {
+    @apply bg-blue-50 border-[#BCD0F5] text-[#28406e];
+  }
+  .banner-warn {
+    @apply bg-warn-100 border-[#EDD3A8] text-[#7a4a0c];
+  }
+  .banner-err {
+    @apply bg-neg-100 border-[#F0C2C1] text-[#8b2f2d];
+  }
+
+  /* ---------- Learning panel ---------- */
+  .learn {
+    @apply border border-gold/40 border-l-[3px] border-l-gold rounded-card bg-gold-100/35 mb-4;
+  }
+
+  .learn > summary {
+    @apply cursor-pointer px-3.5 py-2.5 text-[13px] font-bold text-[#6b5410] select-none;
+  }
+
+  .learn-b {
+    @apply px-3.5 pb-3.5;
+  }
+
+  .learn-sec + .learn-sec {
+    @apply mt-2.5;
+  }
+
+  .learn-h {
+    @apply text-2xs font-bold uppercase tracking-[0.06em] text-[#7d6314];
+  }
+
+  .learn-sec p {
+    @apply text-[13px] text-ink-soft mt-0.5;
+  }
+
+  /* ---------- Misc ---------- */
+  .progress {
+    @apply h-1.5 rounded-full bg-line overflow-hidden;
+  }
+
+  .progress > i {
+    @apply block h-full rounded-full bg-blue transition-[width] duration-300;
+  }
+
+  .warn-list {
+    @apply list-none p-0 m-0 space-y-1.5 text-[13px];
+  }
+
+  .warn-list li {
+    @apply rounded-lg border px-2.5 py-2;
+  }
+
+  .warn-list li.err {
+    @apply bg-neg-100 border-[#F0C2C1] text-[#8b2f2d];
+  }
+
+  .warn-list li.warn {
+    @apply bg-warn-100 border-[#EDD3A8] text-[#7a4a0c];
+  }
+
+  .warn-list li.ok {
+    @apply bg-pos-100 border-[#B9E0CE] text-[#12684a];
+  }
+
+  .nav-rail {
+    @apply w-full flex items-center gap-2.5 px-3 py-2 mb-0.5 rounded-lg text-[13.5px] text-left text-[#BECBE0] transition-colors duration-150;
+  }
+
+  .nav-rail:hover {
+    @apply bg-white/[0.07] text-white;
+  }
+
+  .nav-rail-on {
+    @apply bg-blue/30 text-white shadow-[inset_3px_0_0_#C9A227];
+  }
+
+  .slider {
+    @apply w-full h-1.5 appearance-none rounded-full bg-line cursor-pointer;
+  }
+
+  .slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    @apply w-4 h-4 rounded-full bg-gold border-2 border-white shadow cursor-pointer;
+  }
+
+  .slider::-moz-range-thumb {
+    @apply w-4 h-4 rounded-full bg-gold border-2 border-white shadow cursor-pointer;
   }
 }
 
 @layer utilities {
   .text-balance {
     text-wrap: balance;
+  }
+
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* ============================ Print ============================ */
+@media print {
+  @page {
+    margin: 12mm;
+  }
+
+  body {
+    background: #fff;
+  }
+
+  [data-print='hide'],
+  #app-sidebar,
+  #app-topbar-actions {
+    display: none !important;
+  }
+
+  #app-main {
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .card,
+  .kpi,
+  .banner,
+  .learn {
+    break-inside: avoid;
+    box-shadow: none !important;
+  }
+
+  .card {
+    border-color: #ccc;
+  }
+
+  a[href]::after {
+    content: '';
   }
 }

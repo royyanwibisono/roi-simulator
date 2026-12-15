@@ -1,32 +1,59 @@
-# React + TypeScript + Vite
+# TOHO GPS — Business Solution & ROI Simulator
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+A consultant's console for building a fleet-monitoring business case in front of a client.
+It walks the 11-step consultation flow used by TOHO GPS — discovery, technical assessment,
+solution mapping, costing, client ROI, TOHO unit economics, sensitivity, recommendation and
+presentation — and keeps every assumption editable and traceable.
 
-Currently, two official plugins are available:
+Everything is a simulation. All figures are labelled as data (Verified Fact, Client Statement,
+Unverified Information, Simulation Assumption) so a proposal never presents a guess as a fact.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+`docs/z.ai.roi.html` is the approved single-file prototype. It is treated as the specification
+for the domain data in `src/utils/constants.ts`.
 
-## React Compiler
+## Stack
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+React 19 · TypeScript · Vite · Zustand (persisted to `localStorage`) · Chart.js · Tailwind CSS.
 
-## Expanding the Oxlint configuration
+## Commands
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+npm install
+npm run dev      # dev server on http://localhost:5173
+npm run build    # tsc -b && vite build
+npm run preview  # serve the production build
+npm run lint     # oxlint
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+## Layout
+
+```
+src/
+  components/layout/    app shell: sidebar rail, topbar, banners
+  components/modules/   one component per module (dashboard … presentation)
+  components/ui/        Card, KPI, Button, Input, Select, Chip, Icon, LearnPanel
+  store/useStore.ts     app state, sample scenario, persistence, migration
+  types/                state shape
+  utils/constants.ts    domain data + reference copy (generated from the prototype)
+  utils/calculations.ts cost, ROI, TOHO, sensitivity and recommendation engines
+  utils/formatters.ts   rupiah / percent / number formatting (id-ID)
+  utils/exportImport.ts JSON + CSV export, validated import
+  utils/charts.ts       Chart.js registration and shared axis/legend options
+```
+
+## Domain rules worth knowing
+
+- **Client ROI ≠ TOHO profit ≠ investor return.** The three are computed separately and the
+  TOHO module is internal-only; Presentation Mode masks procurement cost, CAC and LTV.
+- **Failed units are replaced, never repaired.** The cost model only offers new-unit
+  replacement plus electrical/antenna installation work.
+- **Benefit coverage per option.** Options A and B cannot realise 100% of the theoretical
+  benefit; the coverage matrix in the ROI module scales each benefit category.
+- **Sensitivity positions are percentages.** 100 = base case; the engine converts them to
+  ratios before feeding the cost/ROI model.
+- **Data integrity matters.** The dashboard surfaces validation findings before any number
+  reaches a client document.
+
+## Keyboard shortcuts
+
+`Ctrl+S` export scenario · `Ctrl+O` import scenario · `Ctrl+P` print current module.

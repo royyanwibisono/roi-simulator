@@ -1,26 +1,37 @@
-import React from 'react';
+import type { ButtonHTMLAttributes, ReactNode } from 'react';
 
-interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: 'primary' | 'gold' | 'ghost' | 'danger';
+type Variant = 'primary' | 'gold' | 'ghost' | 'quiet' | 'danger';
+
+interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: Variant;
   size?: 'sm' | 'md';
-  children: React.ReactNode;
+  block?: boolean;
+  children: ReactNode;
 }
 
-export function Button({ variant = 'primary', size = 'md', children, className = '', ...props }: ButtonProps) {
-  const variants = {
-    primary: 'btn-primary',
-    gold: 'btn-gold',
-    ghost: 'btn-ghost',
-    danger: 'bg-red-600 text-white border border-red-700 hover:bg-red-700'
-  };
+const VARIANT_CLASS: Record<Variant, string> = {
+  primary: 'btn-primary',
+  gold: 'btn-gold',
+  ghost: 'btn-ghost',
+  quiet: 'btn-quiet',
+  danger: 'btn-danger'
+};
 
-  const sizes = {
-    sm: 'px-3 py-1.5 text-xs',
-    md: 'px-4 py-2 text-sm'
-  };
+export function Button({
+  variant = 'primary',
+  size = 'md',
+  block = false,
+  className = '',
+  type = 'button',
+  children,
+  ...props
+}: ButtonProps) {
+  const classes = ['btn', VARIANT_CLASS[variant], size === 'sm' ? 'btn-sm' : '', block ? 'btn-block' : '', className]
+    .filter(Boolean)
+    .join(' ');
 
   return (
-    <button className={`btn ${variants[variant]} ${sizes[size]} ${className}`} {...props}>
+    <button type={type} className={classes} {...props}>
       {children}
     </button>
   );

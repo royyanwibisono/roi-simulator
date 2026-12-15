@@ -121,6 +121,18 @@ export interface LearningSection {
   p: string;
 }
 
+/** Standalone Learning Center article (as opposed to a per-module panel). */
+export interface LearningTopic {
+  t: string;
+  s: LearningSection[];
+}
+
+export type LearningContent = LearningSection[] | LearningTopic;
+
+export function isLearningTopic(content: LearningContent): content is LearningTopic {
+  return !Array.isArray(content);
+}
+
 /* ---------- Weights used by the data confidence score ---------- */
 export const CLS_WEIGHT: Record<string, number> = { verified: 1, client: 0.75, assumption: 0.6, unverified: 0.45 };
 export const CONF_W: Record<string, number> = { high: 1, medium: 0.65, low: 0.35 };
@@ -167,7 +179,7 @@ export const DISCOVERY_FIELDS: DiscoverySection[] = [
     { k:'subCost', l:'Current Subscription Cost / bulan (IDR)', t:'num', min:0, money:true, cls:'verified' },
     { k:'maintCost', l:'Current Maintenance Cost / bulan (IDR)', t:'num', min:0, money:true, cls:'unverified' },
     { k:'techSupportExisting', l:'Existing Technical Support', t:'select', opts:['Vendor OEM','Teknisi lokal','Tim internal','Tidak ada'], cls:'client' },
-    { k:'platformAble', l:'Platformexisting mampu kebutuhan saat ini?', t:'select', opts:['Ya – cukup selama ini','Sebagian – beberapa fitur kurang','Tidak – sudah tidak memadai','Belum diketahui'], cls:'unverified' }
+    { k:'platformAble', l:'Platform eksisting mampu memenuhi kebutuhan saat ini?', t:'select', opts:['Ya – cukup selama ini','Sebagian – beberapa fitur kurang','Tidak – sudah tidak memadai','Belum diketahui'], cls:'unverified' }
   ]},
   { sec:'Free Notes — Hasil Diskusi dengan Calon Klien', fields:[
     { k:'notes', l:'Catatan hasil diskusi (meeting notes)', t:'area', cls:'client' }
@@ -562,7 +574,7 @@ export const SENS_CASES: Record<string, { l: string; v: Record<string, number> }
   worst:{l:'Worst Case',v:{hw:120,repl:130,spare:130,sub:90,maint:115,dtRed:60,fuelSave:60,idleRed:60,growth:60,churn:150,opCost:125,success:70} }
 };
 
-export const LEARNING: Record<string, LearningSection[]> = {
+export const LEARNING: Record<string, LearningContent> = {
   dashboard: [
     { h:'Why This Matters', p:'Dashboard ini adalah "cockpit" sebelum meeting: dari sini Anda tahu apakah data sudah cukup, mana yang masih asumsi, dan bagaimana gambaran besar investasi vs manfaat. Konsultan yang datang tanpa ringkasan berisiko salah arah sejak pertanyaan pertama.' },
     { h:'Business Insight', p:'Perhatikan dua angka kunci secara berdampingan: <b>ROI klien</b> (kenapa klien mau beli) dan <b>MRR TOHO</b> (kenapa TOHO mau berinvestasi). Bisnis sehat hanya terjadi jika keduanya positif — jika salah satu negatif, deal tidak akan berlanjut jangka panjang.' },

@@ -1,4 +1,6 @@
-import React, { useEffect } from 'react';
+import { useEffect } from 'react';
+import type { ReactNode } from 'react';
+import { exportJSON, triggerImportDialog } from './utils/exportImport';
 import { Layout } from './components/layout/Layout';
 import { useStore } from './store/useStore';
 import { Dashboard } from './components/modules/Dashboard';
@@ -8,54 +10,51 @@ import { Costs } from './components/modules/Costs';
 import { ROI } from './components/modules/ROI';
 import { TOHO } from './components/modules/TOHO';
 import { Sensitivity } from './components/modules/Sensitivity';
-import { Recommendation } from './components/modules/Recomendation';
+import { Recommendation } from './components/modules/Recommendation';
 import { Learning } from './components/modules/Learning';
 import { Presentation } from './components/modules/Presentation';
-import { Assessment } from './components/modules/Assesment';
+import { Assessment } from './components/modules/Assessment';
 
-function App() {
-  // ✅ RULE: Call useStore exactly ONCE at the top level of the component
-  const store = useStore();
-  const { currentModule } = store;
+const MODULES: Record<string, ReactNode> = {
+  dashboard: <Dashboard />,
+  discovery: <Discovery />,
+  assessment: <Assessment />,
+  solutions: <Solutions />,
+  costs: <Costs />,
+  roi: <ROI />,
+  toho: <TOHO />,
+  sensitivity: <Sensitivity />,
+  recommendation: <Recommendation />,
+  learning: <Learning />,
+  presentation: <Presentation />
+};
 
+function useGlobalShortcuts() {
   useEffect(() => {
-    const handleKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === 's') {
-        e.preventDefault();
-        import('./utils/exportImport').then(m => m.exportJSON());
-      }
-      if ((e.ctrlKey || e.metaKey) && e.key === 'o') {
-        e.preventDefault();
-        import('./utils/exportImport').then(m => m.triggerImportDialog());
-      }
-      if ((e.ctrlKey || e.metaKey) && e.key === 'p') {
-        e.preventDefault();
+    const handleKey = (event: KeyboardEvent) => {
+      if (!event.ctrlKey && !event.metaKey) return;
+      const key = event.key.toLowerCase();
+      if (key === 's') {
+        event.preventDefault();
+        exportJSON();
+      } else if (key === 'o') {
+        event.preventDefault();
+        triggerImportDialog();
+      } else if (key === 'p') {
+        event.preventDefault();
         window.print();
       }
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
   }, []);
+}
 
-  const modules: Record<string, React.ReactNode> = {
-    dashboard: <Dashboard />,
-    discovery: <Discovery />,
-    assessment: <Assessment />,
-    solutions: <Solutions />,
-    costs: <Costs />,
-    roi: <ROI />,
-    toho: <TOHO />,
-    sensitivity: <Sensitivity />,
-    recommendation: <Recommendation />,
-    learning: <Learning />,
-    presentation: <Presentation />
-  };
+function App() {
+  const currentModule = useStore((s) => s.currentModule);
+  useGlobalShortcuts();
 
-  return (
-    <Layout>
-      {modules[currentModule] || <Dashboard />}
-    </Layout>
-  );
+  return <Layout>{MODULES[currentModule] ?? <Dashboard />}</Layout>;
 }
 
 export default App;

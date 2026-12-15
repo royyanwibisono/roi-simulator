@@ -1,3 +1,5 @@
+import type { AssessmentStatus, Confidence, Priority, SolutionOption } from '../utils/constants';
+
 export interface DiscoveryState {
   companyName: string;
   industry: string;
@@ -22,22 +24,26 @@ export interface DiscoveryState {
 
 export interface AssessmentItem {
   applies: boolean;
-  status: 'not' | 'investigating' | 'verified' | 'resolved';
-  prio: 'high' | 'medium' | 'low';
+  status: AssessmentStatus;
+  prio: Priority;
 }
 
+/**
+ * Editable cost assumptions. Besides the explicit fields this holds one entry
+ * per COST_LINES id (price) and one `en_<id>` entry (enabled flag).
+ */
 export interface CostState {
   businessModel: 'capex' | 'opex' | 'hybrid';
   damagedUnits: number;
   replacedUnits: number;
   blindspotUnits: number;
-  [key: string]: any;
+  [key: string]: number | string | boolean;
 }
 
 export interface ROIBenefit {
   en: boolean;
   monetize: boolean;
-  conf: 'high' | 'medium' | 'low';
+  conf: Confidence;
   source: string;
   f: Record<string, number | string>;
 }
@@ -95,7 +101,7 @@ export interface AppState {
   toho: TOHOState;
   sens: SensitivityState;
   solution: {
-    selectedOption: 'A' | 'B' | 'C' | null;
+    selectedOption: SolutionOption | null;
   };
   narr: {
     client: Record<string, string>;

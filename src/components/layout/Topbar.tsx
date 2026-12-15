@@ -1,81 +1,77 @@
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
 import { useStore } from '../../store/useStore';
-import { DISCOVERY_FIELDS, BENEFIT_DEFS } from '../../utils/constants';
+import { calcConfidence } from '../../utils/calculations';
+import { DISCOVERY_FIELDS } from '../../utils/constants';
+import { navItem } from './navigation';
 
-export function Topbar() {
-  const { currentModule, meta, discovery, classifications, roi } = useStore();
+interface TopbarProps {
+  onOpenNav: () => void;
+}
 
-  const confidence = useMemo(() => {
-    const CLS_WEIGHT: Record<string, number> = { verified: 1, client: 0.75, assumption: 0.6, unverified: 0.45 };
-    const CONF_W: Record<string, number> = { high: 1, medium: 0.65, low: 0.35 };
-    
-    let filled = 0, wsum = 0, total = 0;
-    DISCOVERY_FIELDS.forEach(sec => sec.fields.forEach(f => {
-      total++;
-      const v = (discovery as any)[f.k];
-      const ok = (f.t === 'text' || f.t === 'select') ? String(v || '').length > 0 : Number(v) > 0;
-      if (ok) {
-        filled++;
-        wsum += (CLS_WEIGHT[classifications[f.k]] ?? 0.6);
-      }
-    }));
-    
-    const completeness = total ? filled / total : 0;
-    const clsAvg = filled ? wsum / filled : 0;
-    
-    const en = BENEFIT_DEFS.map(d => roi.b[d.id]).filter(x => x && x.en);
-    const benAvg = en.length ? en.reduce((a, x) => a + (CONF_W[x.conf] ?? 0.65), 0) / en.length : 0;
-    
-    const score = Math.round(100 * (0.45 * completeness + 0.35 * clsAvg + 0.20 * benAvg));
-    
-    return {
-      score,
-      completeness,
-      label: score >= 75 ? 'Tinggi' : score >= 50 ? 'Sedang' : 'Rendah',
-      cls: score >= 75 ? 'bg-green-100 text-green-800' : score >= 50 ? 'bg-amber-100 text-amber-800' : 'bg-red-100 text-red-800'
-    };
-  }, [discovery, classifications, roi]);
+export function Topbar({ onOpenNav }: TopbarProps) {
+  const state = useStore();
+  const item = navItem(state.currentModule);
+  const confidence = useMemo(() => calcConfidence(state), [state]);
+  const presentation = state.meta.mode === 'presentation';
 
-  const moduleInfo: Record<string, { title: string; sub: string }> = {
-    dashboard: { title: 'Overview Dashboard', sub: 'Ringkasan eksekutif proyek' },
-    discovery: { title: 'Client Discovery', sub: 'Pahami kondisi aktual calon klien' },
-    assessment: { title: 'Problem Assessment', sub: 'Ubah keluhan menjadi masalah teknis' },
-    solutions: { title: 'Solution Mapping', sub: 'Tiga pendekatan solusi' },
-    costs: { title: 'Cost Estimation', sub: 'Kalkulator biaya' },
-    roi: { title: 'Client ROI Simulator', sub: 'Manfaat finansial bagi klien' },
-    toho: { title: 'TOHO Business Model', sub: 'Analisis investasi TOHO' },
-    sensitivity: { title: 'Sensitivity Analysis', sub: 'Uji ketahanan hasil' },
-    recommendation: { title: 'Business Recommendation', sub: 'Rekomendasi solusi' },
-    learning: { title: 'Learning Center', sub: 'Alur berpikir bisnis & teknis' },
-    presentation: { title: 'Presentation Center', sub: 'Materials presentasi' }
-  };
-
-  const info = moduleInfo[currentModule] || { title: 'Dashboard', sub: '' };
+  /* Completeness counts only concrete inputs, ignoring dropdowns that always have a value. */
+  const { filled, total } = useMemo(() => {
+    const fields = DISCOVERY_FIELDS.flatMap((sec) => sec.fields).filter((f) => f.t !== 'select');
+    const discovery = state.discovery as unknown as Record<string, unknown>;
+    const done = fields.filter((f) => String(discovery[f.k] ?? '').trim() !== '').length;
+    return { filled: done, total: fields.length };
+  }, [state.discovery]);
+  const completenessPct = total ? Math.round((filled / total) * 100) : 0;
 
   return (
-    <header className="sticky top-0 z-40 bg-white/90 backdrop-blur border-b border-gray-200 flex items-center gap-4 px-6 py-3">
-      <div>
-        <h1 className="text-lg font-bold text-navy-900">{info.title}</h1>
-        <div className="text-xs text-gray-500">{info.sub}</div>
+    <header
+      id="app-topbar"
+      className="sticky top-0 z-30 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-white/95 px-[26px] py-3 backdrop-blur"
+    >
+      <button
+        type="button"
+        className="btn btn-ghost btn-sm lg:hidden"
+        onClick={onOpenNav}
+        aria-label="Buka menu modul"
+      >
+        ☰
+      </button>
+
+      <div className="min-w-0 flex-1">
+        <h1 className="truncate text-[19px] font-bold">{item.label}</h1>
+        <div className="truncate text-2xs text-ink-muted">{item.sub}</div>
       </div>
-      <div className="ml-auto flex items-center gap-2">
-        <div className="flex items-center gap-2 text-xs">
-          <div className="w-20 h-1.5 bg-gray-200 rounded-full overflow-hidden">
-            <div 
-              className="h-full bg-blue rounded-full transition-all"
-              style={{ width: `${Math.round(confidence.completeness * 100)}%` }}
-            />
-          </div>
-          <span className="font-mono font-bold">{Math.round(confidence.completeness * 100)}%</span>
-        </div>
-        <span className={`px-3 py-1 text-xs font-bold rounded-full ${confidence.cls}`}>
+
+      <div id="app-topbar-actions" className="flex flex-wrap items-center justify-end gap-2">
+        <span
+          className="hidden items-center gap-1.5 text-2xs text-ink-muted xl:flex"
+          title="Kelengkapan isian Client Discovery"
+        >
+          <span className="progress w-[84px]">
+            <i style={{ width: `${completenessPct}%` }} />
+          </span>
+          <b className="font-num">{completenessPct}%</b>
+          <span className="text-ink-muted/80">
+            ({filled}/{total})
+          </span>
+        </span>
+
+        <span
+          className={`chip ${confidence.cls === 'conf-hi' ? 'chip-green' : confidence.cls === 'conf-md' ? 'chip-amber' : 'chip-red'}`}
+          title={`Data Confidence Score — ${confidence.filled} dari ${confidence.total} field discovery terisi, dibobot kualitas klasifikasi & confidence manfaat.`}
+        >
           Data: {confidence.label} · {confidence.score}%
         </span>
-        <span className={`px-3 py-1 text-xs font-bold rounded-full ${
-          meta.mode === 'presentation' ? 'bg-blue-100 text-blue-800' : 'bg-gold-100 text-gold-800'
-        }`}>
-          {meta.mode === 'presentation' ? 'Presentation Mode' : 'Learning Mode'}
+
+        <span className={`chip ${presentation ? 'chip-blue' : 'chip-gold'}`}>
+          {presentation ? 'Presentation Mode' : 'Learning Mode'}
         </span>
+
+        {state.stateIsSample && <span className="chip chip-purple">Skenario Contoh</span>}
+
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => window.print()}>
+          Print Halaman
+        </button>
       </div>
     </header>
   );

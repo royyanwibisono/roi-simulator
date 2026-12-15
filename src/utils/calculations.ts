@@ -435,14 +435,21 @@ export function calcTOHO(state: AppState, O: Overrides = {}) {
   const varCostPerCust = fleet * num(t.connCost);
   const gpPerCust = revPerCust - varCostPerCust;
   const mrr = cust * revPerCust + num(t.customRev);
-  const fixed = num(t.serverCost) + num(t.supportCost) + num(t.opex) + num(t.salesMkt) + num(t.employees);
-  const arr = mrr * 12;
 
   const oneTimePerCust = fleet * (num(t.hwPrice) + num(t.installRev)) + num(t.newMixIntegration);
   const hwCogsPerNewCust = fleet * num(t.hwCost);
 
-  const newCust = cust * (num(t.growth) / 100);
-  const lostCust = cust * (num(t.churn) / 100);
+  /* Sensitivity multipliers, applied to the snapshot and the projection alike.
+     growth and churn arrive as percentages (100 = base). */
+  const growthRate = (num(t.growth) / 100) * (num(O.growth ?? 100) / 100);
+  const churnRate = (num(t.churn) / 100) * (num(O.churn ?? 100) / 100);
+  const fixed =
+    (num(t.serverCost) + num(t.supportCost) + num(t.opex) + num(t.salesMkt) + num(t.employees)) *
+    (num(O.opCost ?? 100) / 100);
+  const arr = mrr * 12;
+
+  const newCust = cust * growthRate;
+  const lostCust = cust * churnRate;
   const oneTimeRev = newCust * oneTimePerCust;
   const cogsMonth = cust * varCostPerCust + newCust * hwCogsPerNewCust;
   const totalRevMonth = mrr + oneTimeRev;
@@ -451,7 +458,7 @@ export function calcTOHO(state: AppState, O: Overrides = {}) {
   const gmTotal = safeDiv(grossProfitMonth, totalRevMonth) * 100;
   const opProfit = grossProfitMonth - fixed;
   const cac = safeDiv(num(t.salesMkt), newCust);
-  const ltv = safeDiv(gpPerCust, Math.max(num(t.churn) / 100, 0.0001));
+  const ltv = safeDiv(gpPerCust, Math.max(churnRate, 0.0001));
   const beCustomers = safeDiv(fixed, gpPerCust);
 
   const horizon = 36;
@@ -460,16 +467,13 @@ export function calcTOHO(state: AppState, O: Overrides = {}) {
   let cumProfit = 0;
   let investorPayback: number | null = null;
   for (let m = 1; m <= horizon; m++) {
-    const growth = (num(t.growth) / 100) * (num(O.growth ?? 100) / 100);
-    const churn = (num(t.churn) / 100) * (num(O.churn ?? 100) / 100);
-    const opCostFactor = num(O.opCost ?? 100) / 100;
-    const newC = customers * growth;
-    const lost = customers * churn;
+    const newC = customers * growthRate;
+    const lost = customers * churnRate;
     const oneTimeRevM = newC * oneTimePerCust;
     const mrrM = customers * revPerCust + num(t.customRev);
     const cogsM = customers * varCostPerCust + newC * hwCogsPerNewCust;
     const gpM = mrrM + oneTimeRevM - cogsM;
-    const opM = gpM - fixed * opCostFactor;
+    const opM = gpM - fixed;
     cumProfit += opM;
     if (investorPayback === null && cumProfit >= num(t.investmentReq)) investorPayback = m;
     proj.push({
@@ -522,29 +526,44 @@ export type TOHOResult = ReturnType<typeof calcTOHO>;
 
 const SENS_COST_PARAMS = ['hw', 'repl', 'spare', 'sub', 'maint', 'opCost', 'churn'];
 
-/** Builds an override set from a slider-position resolver (positions are percentages). */
-function sensOverrides(scale: (k: string) => number): Overrides {
+/**
+ * Builds an override set from a resolver of raw slider positions (100 = base case).
+ *
+ * The engines use two unit conventions and mixing them silently scales a factor by
+ * 100x, so they are kept explicit here:
+ *  - ratio keys (1 = base): costFactor in calcCosts, benefit factors in calcROI
+ *  - percentage keys (100 = base): growth/churn/opCost in calcTOHO, success in calcROI
+ */
+function sensOverrides(position: (k: string) => number): Overrides {
+  const ratio = (k: string) => position(k) / 100;
+  const percent = (k: string) => position(k);
   return {
-    hw: scale('hw'),
-    repl: scale('repl'),
-    spare: scale('spare'),
-    sub: scale('sub'),
-    maint: scale('maint'),
-    dtRed: scale('dtRed'),
-    fuelSave: scale('fuelSave'),
-    idleRed: scale('idleRed'),
-    growth: scale('growth'),
-    churn: scale('churn'),
-    opCost: scale('opCost'),
-    /* calcROI consumes success as a percentage (0-100). */
-    success: scale('success') * 100
+    hw: ratio('hw'),
+    repl: ratio('repl'),
+    spare: ratio('spare'),
+    sub: ratio('sub'),
+    maint: ratio('maint'),
+    dtRed: ratio('dtRed'),
+    fuelSave: ratio('fuelSave'),
+    idleRed: ratio('idleRed'),
+    growth: percent('growth'),
+    churn: percent('churn'),
+    opCost: percent('opCost'),
+    success: percent('success')
   };
+}
+
+/** MRR at the end of the projection horizon — the figure that growth actually moves. */
+function terminalMrr(result: ReturnType<typeof calcTOHO>): number {
+  return result.proj[result.proj.length - 1]?.mrr ?? result.mrr;
 }
 
 export interface TornadoRow {
   id: string;
   l: string;
+  /** Swing in client ROI (percentage points) across ±20% of this parameter. */
   dRoi: number;
+  /** Swing in MRR at the end of the projection horizon. */
   dMrr: number;
   rUp: number;
   rDn: number;
@@ -553,19 +572,19 @@ export interface TornadoRow {
 
 export function calcSensitivity(state: AppState) {
   const base = state.sens;
-  const ratio = (k: string) => num(base[k]) / 100;
+  const position = (k: string) => num(base[k]);
 
-  const cur = sensOverrides(ratio);
+  const cur = sensOverrides(position);
   const roi = calcROI(state, cur);
   const toho = calcTOHO(state, cur);
 
   const torn: TornadoRow[] = SENS_PARAMS.map((p): TornadoRow => {
-    const up = sensOverrides((k) => ratio(k) * (k === p.id ? 1.2 : 1));
-    const dn = sensOverrides((k) => ratio(k) * (k === p.id ? 0.8 : 1));
+    const up = sensOverrides((k) => position(k) * (k === p.id ? 1.2 : 1));
+    const dn = sensOverrides((k) => position(k) * (k === p.id ? 0.8 : 1));
     const rUp = calcROI(state, up).roiPct;
     const rDn = calcROI(state, dn).roiPct;
-    const mUp = calcTOHO(state, up).mrr;
-    const mDn = calcTOHO(state, dn).mrr;
+    const mUp = terminalMrr(calcTOHO(state, up));
+    const mDn = terminalMrr(calcTOHO(state, dn));
     return {
       id: p.id,
       l: p.l,

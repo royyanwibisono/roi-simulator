@@ -88,7 +88,7 @@ export function Sensitivity() {
 
       <Card
         title="Tornado — Variabel Paling Sensitif"
-        hint="dampak pergeseran ±20% terhadap ROI"
+        hint="pergeseran ±20%: bar = ROI klien, kolom = MRR bulan ke-36"
       >
         <div className="space-y-2">
           {sv.torn.map((row) => (
@@ -96,13 +96,22 @@ export function Sensitivity() {
               <span className="truncate text-ink-soft" title={row.l}>
                 {row.l}
               </span>
-              <div
-                className={`h-3.5 rounded ${row.dir === 'cost' ? 'bg-neg' : 'bg-blue'}`}
-                style={{ width: `${Math.max(4, (row.dRoi / maxImpact) * 100)}%` }}
-              />
+              {row.dRoi > 0 ? (
+                <div
+                  className={`h-3.5 rounded ${row.dir === 'cost' ? 'bg-neg' : 'bg-blue'}`}
+                  style={{ width: `${Math.max(4, (row.dRoi / maxImpact) * 100)}%` }}
+                  title={`${row.dRoi.toFixed(0)} poin ROI klien`}
+                />
+              ) : (
+                <span className="text-2xs italic text-ink-muted">
+                  tidak memengaruhi ROI klien
+                </span>
+              )}
               <span className="font-num font-semibold text-navy-900">
                 ±{row.dRoi.toFixed(0)} pt
-                <span className="ml-2 text-2xs font-normal text-ink-muted">MRR ±{fmtIDR(row.dMrr)}</span>
+                <span className="ml-2 text-2xs font-normal text-ink-muted">
+                  MRR&nbsp;B36 ±{fmtIDR(row.dMrr)}
+                </span>
               </span>
             </div>
           ))}
@@ -114,7 +123,11 @@ export function Sensitivity() {
           <span className="flex items-center gap-1.5">
             <span className="inline-block h-3 w-3 rounded bg-neg" /> biaya
           </span>
-          <span>Bar terpanjang = variabel paling kritis.</span>
+          <span>Bar terpanjang = variabel paling kritis bagi ROI klien.</span>
+          <span>
+            MRR B36 = rentang MRR pada bulan ke-36 proyeksi. Parameter TOHO (growth, churn, operational cost) tidak
+            mengubah ROI klien, hanya model bisnis TOHO — lihat kolomnya.
+          </span>
         </div>
       </Card>
 

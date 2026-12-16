@@ -3,9 +3,9 @@ import type { ReactNode } from 'react';
 import { useStore } from '../../store/useStore';
 import { Card } from '../ui/Card';
 import { LearnPanel } from '../ui/LearnPanel';
-import { CHALLENGES, PROBLEMS, PROB_CATS, SCENARIOS, SOLUTIONS } from '../../utils/constants';
+import { CHALLENGES, PROBLEMS, PROB_CATS, PRODUCT_SEGMENTS, SCENARIOS, SOLUTIONS } from '../../utils/constants';
 import type { SolutionOption } from '../../utils/constants';
-import { calcRecommendation, calcROI, calcTOHO, counts } from '../../utils/calculations';
+import { calcRecommendation, calcROI, calcTOHO, counts, offeredCounts } from '../../utils/calculations';
 import { fmtIDR, fmtN, fmtPct, fmtShort } from '../../utils/formatters';
 
 type Tab = 'client' | 'investor';
@@ -32,7 +32,7 @@ function KeyValueTable({ rows }: { rows: Array<[string, ReactNode]> }) {
         <tbody>
           {rows.map(([label, value]) => (
             <tr key={label}>
-              <th className="!w-[45%] !text-left font-bold text-navy-900">{label}</th>
+              <th className="!w-[45%] !text-left font-bold text-heading">{label}</th>
               <td>{value === '' || value == null ? '—' : value}</td>
             </tr>
           ))}
@@ -54,6 +54,11 @@ export function Presentation() {
   const r = useMemo(() => calcROI(store), [store]);
   const toho = useMemo(() => calcTOHO(store), [store]);
   const c = counts(store);
+  const oc = offeredCounts(store);
+  const offeredSegments = PRODUCT_SEGMENTS.filter((seg) => store.offer[seg.id].enabled).map((seg) => ({
+    ...seg,
+    qty: seg.id === 'vehicle' ? oc.vehicle : seg.id === 'heavy' ? oc.heavy : oc.person
+  }));
   const activeSolution = SOLUTIONS.find((s) => s.id === reco.rec) as (typeof SOLUTIONS)[number];
   const scenario = SCENARIOS[r.scenario];
 
@@ -85,6 +90,44 @@ Sebelum mengusulkan apa pun, kami ingin memastikan pemahaman kami tentang skala 
             ['Model bisnis', discovery.businessModel]
           ]}
         />
+      )
+    },
+    {
+      key: 'cOffer',
+      t: 'Offered GPS Products',
+      text: `Penawaran ini mencakup: ${
+        offeredSegments.length
+          ? offeredSegments.map((seg) => `${seg.l} (${seg.qty} ${seg.unitLabel})`).join(', ')
+          : 'belum ada produk yang dipilih'
+      }.
+Komposisi produk dan kuantitas dapat disesuaikan bertahap mengikuti prioritas operasional Anda.`,
+      table: (
+        <div className="overflow-x-auto">
+          <table className="tbl min-w-[360px]">
+            <thead>
+              <tr>
+                <th>Produk GPS</th>
+                <th className="r">Kuantitas</th>
+                <th>Satuan</th>
+              </tr>
+            </thead>
+            <tbody>
+              {offeredSegments.length === 0 ? (
+                <tr>
+                  <td colSpan={3}>Belum ada produk yang dipilih.</td>
+                </tr>
+              ) : (
+                offeredSegments.map((seg) => (
+                  <tr key={seg.id}>
+                    <th className="!text-left font-bold text-heading">{seg.l}</th>
+                    <td className="r">{seg.qty}</td>
+                    <td>{seg.unitLabel}</td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
       )
     },
     {
@@ -132,7 +175,7 @@ Temuan penting assessment kami: masalah monitoring jarang berasal dari satu peny
                 const inCategory = appliedAssessments.filter((p) => p.cat === cat.id);
                 return (
                   <tr key={cat.id}>
-                    <th className="!text-left font-bold text-navy-900">{cat.l}</th>
+                    <th className="!text-left font-bold text-heading">{cat.l}</th>
                     <td className="r">{inCategory.length}</td>
                     <td className="r">
                       {inCategory.filter((p) => store.assessment[p.id]?.status === 'verified').length}
@@ -166,7 +209,7 @@ Penggantian perangkat hanya kami rekomendasikan jika secara teknis dan ekonomis 
               {SOLUTIONS.map((option) => (
                 <tr key={option.id} className={option.id === reco.rec ? 'bg-blue-50' : ''}>
                   <th className="!text-left font-normal">
-                    <b className="text-navy-900">{option.id}</b> — {option.tagline}
+                    <b className="text-heading">{option.id}</b> — {option.tagline}
                   </th>
                   <td className="r">{fmtIDR(reco.snap[option.id as SolutionOption].oneTime)}</td>
                   <td className="r">{fmtIDR(reco.snap[option.id as SolutionOption].monthly)}</td>
@@ -438,8 +481,8 @@ Tahap 3 (24–36 bulan): ekspansi sektor & wilayah, partnership OEM, dan pengemb
   return (
     <div>
       <p className="mb-4 max-w-[900px] text-[13px] text-ink-soft">
-        Materials presentasi yang disusun otomatis dari data modul lain. <b className="text-navy-900">Client
-        Presentation</b> memakai narasi konsultatif tanpa data internal TOHO; <b className="text-navy-900">Investor
+        Materials presentasi yang disusun otomatis dari data modul lain. <b className="text-heading">Client
+        Presentation</b> memakai narasi konsultatif tanpa data internal TOHO; <b className="text-heading">Investor
         Presentation</b> memisahkan asumsi, proyeksi, dan target.
       </p>
 
@@ -456,7 +499,7 @@ Tahap 3 (24–36 bulan): ekspansi sektor & wilayah, partnership OEM, dan pengemb
             role="tab"
             aria-selected={tab === key}
             className={`-mb-0.5 border-b-[3px] px-4 py-2 text-[13px] font-semibold transition-colors ${
-              tab === key ? 'border-blue text-navy-900' : 'border-transparent text-ink-muted hover:text-navy-900'
+              tab === key ? 'border-blue text-heading' : 'border-transparent text-ink-muted hover:text-heading'
             }`}
             onClick={() => setTab(key)}
           >

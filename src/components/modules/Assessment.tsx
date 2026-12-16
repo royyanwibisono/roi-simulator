@@ -22,9 +22,9 @@ interface ProblemRowProps {
 
 function ProblemRow({ problem, applies, status, prio, readOnly, onPatch }: ProblemRowProps) {
   return (
-    <details className={`mb-2.5 rounded-card border bg-white ${applies ? 'border-blue/60' : 'border-line-soft'}`}>
+    <details className={`mb-2.5 rounded-card border bg-surface ${applies ? 'border-blue/60' : 'border-line-soft'}`}>
       <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2.5 px-3.5 py-2.5">
-        <span className="min-w-[200px] flex-1 text-[13.5px] font-bold text-navy-900">{problem.name}</span>
+        <span className="min-w-[200px] flex-1 text-[13.5px] font-bold text-heading">{problem.name}</span>
         <PriorityBadge prio={prio} />
         <StatusChip status={status} label={STATUS_LABEL.get(status) ?? status} />
         {!readOnly && (
@@ -38,7 +38,7 @@ function ProblemRow({ problem, applies, status, prio, readOnly, onPatch }: Probl
               berlaku
             </label>
             <select
-              className="rounded-md border border-line bg-white px-1.5 py-0.5 text-2xs"
+              className="rounded-md border border-line bg-surface px-1.5 py-0.5 text-2xs"
               value={status}
               aria-label={`Status ${problem.name}`}
               onChange={(e) => onPatch({ status: e.target.value as AssessmentStatus })}
@@ -50,7 +50,7 @@ function ProblemRow({ problem, applies, status, prio, readOnly, onPatch }: Probl
               ))}
             </select>
             <select
-              className="rounded-md border border-line bg-white px-1.5 py-0.5 text-2xs"
+              className="rounded-md border border-line bg-surface px-1.5 py-0.5 text-2xs"
               value={prio}
               aria-label={`Prioritas ${problem.name}`}
               onChange={(e) => onPatch({ prio: e.target.value as Priority })}
@@ -117,7 +117,7 @@ export function Assessment() {
       <p className="mb-4 max-w-[900px] text-[13px] text-ink-soft">
         Ubah keluhan klien menjadi masalah teknis-bisnis yang dapat diverifikasi. Untuk setiap masalah: gejala →
         kemungkinan akar masalah → cara verifikasi → dampak.{' '}
-        <b className="text-navy-900">Jangan menyimpulkan masalah GPS selalu dari hardware</b> — bedakan perangkat,
+        <b className="text-heading">Jangan menyimpulkan masalah GPS selalu dari hardware</b> — bedakan perangkat,
         antena, kelistrikan, jaringan, server, dan konfigurasi.
       </p>
 

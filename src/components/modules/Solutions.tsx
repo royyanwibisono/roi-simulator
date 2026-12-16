@@ -2,17 +2,18 @@ import { useMemo } from 'react';
 import { Radar } from 'react-chartjs-2';
 import type { ChartOptions } from 'chart.js';
 import { useStore } from '../../store/useStore';
+import { useResolvedTheme } from '../../store/useTheme';
 import { Card } from '../ui/Card';
 import { KPI } from '../ui/KPI';
 import { LearnPanel } from '../ui/LearnPanel';
+import { OfferedProducts } from '../ui/OfferedProducts';
 import { SOLUTIONS } from '../../utils/constants';
 import type { SolutionOption } from '../../utils/constants';
 import { calcRecommendation, calcSolutionScores, counts } from '../../utils/calculations';
 import { fmtIDR, fmtShort } from '../../utils/formatters';
-import { compactLegend } from '../../utils/charts';
+import { chartPalette, compactLegend } from '../../utils/charts';
 
 const OPTIONS: SolutionOption[] = ['A', 'B', 'C'];
-const OPTION_COLOR: Record<SolutionOption, string> = { A: '#2E6BE6', B: '#C9A227', C: '#0E8F9C' };
 
 const RADAR_OPTIONS: ChartOptions<'radar'> = {
   plugins: compactLegend,
@@ -29,6 +30,7 @@ const SCORE_ROWS: Array<{ label: string; key: 'feas' | 'risk' | 'afford' | 'lowO
 
 export function Solutions() {
   const store = useStore();
+  const palette = chartPalette(useResolvedTheme());
   const { discovery, solution, selectOption, setModule } = store;
   const reco = useMemo(() => calcRecommendation(store), [store]);
   const scores = useMemo(() => calcSolutionScores(store), [store]);
@@ -40,9 +42,9 @@ export function Solutions() {
     datasets: OPTIONS.map((k) => ({
       label: `Opsi ${k}`,
       data: [scores[k].feas, 100 - scores[k].risk, scores[k].afford, scores[k].lowOpex, scores[k].value],
-      borderColor: OPTION_COLOR[k],
-      backgroundColor: `${OPTION_COLOR[k]}33`,
-      pointBackgroundColor: OPTION_COLOR[k],
+      borderColor: palette.options[k],
+      backgroundColor: `${palette.options[k]}33`,
+      pointBackgroundColor: palette.options[k],
       borderWidth: 2,
       fill: true
     }))
@@ -51,9 +53,11 @@ export function Solutions() {
   return (
     <div>
       <p className="mb-4 max-w-[900px] text-[13px] text-ink-soft">
-        Tiga pendekatan solusi dievaluasi berdasarkan kondisi aktual klien — <b className="text-navy-900">bukan target
+        Tiga pendekatan solusi dievaluasi berdasarkan kondisi aktual klien — <b className="text-heading">bukan target
         penjualan</b>. Opsi dengan nilai kontrak tertinggi tidak otomatis direkomendasikan.
       </p>
+
+      <OfferedProducts className="mb-4" />
 
       <div className="mb-4 grid grid-cols-2 gap-3.5 lg:grid-cols-4">
         <KPI
@@ -110,14 +114,14 @@ export function Solutions() {
           return (
             <article
               key={option.id}
-              className={`relative flex flex-col rounded-card border-2 bg-white p-4 ${
+              className={`relative flex flex-col rounded-card border-2 bg-surface p-4 ${
                 isSelected ? 'border-blue bg-blue-50/40' : 'border-line'
               }`}
             >
               {isRecommended && (
                 <span className="absolute -top-2.5 right-3 chip chip-gold">Rekomendasi Engine</span>
               )}
-              <h4 className="pr-24 text-[13.5px] font-bold uppercase tracking-wide text-navy-900">{option.name}</h4>
+              <h4 className="pr-24 text-[13.5px] font-bold uppercase tracking-wide text-heading">{option.name}</h4>
               <p className="mt-1 text-2xs text-ink-muted">{option.tagline}</p>
 
               <ul className="mt-2.5 mb-3 ml-4 list-disc space-y-0.5 text-2xs text-ink-soft">
@@ -176,7 +180,7 @@ export function Solutions() {
               <tbody>
                 {SCORE_ROWS.map((row) => (
                   <tr key={row.key}>
-                    <th className="!text-left font-bold text-navy-900">{row.label}</th>
+                    <th className="!text-left font-bold text-heading">{row.label}</th>
                     {OPTIONS.map((k) => (
                       <td key={k} className="r">
                         <b className="font-num">{scores[k][row.key]}</b>
@@ -220,7 +224,7 @@ export function Solutions() {
             </thead>
             <tbody>
               <tr>
-                <th className="!text-left font-bold text-navy-900">Technical Feasibility</th>
+                <th className="!text-left font-bold text-heading">Technical Feasibility</th>
                 {OPTIONS.map((k) => (
                   <td key={k} className="r">
                     {Math.round(reco.feas[k] * 100)}%
@@ -228,7 +232,7 @@ export function Solutions() {
                 ))}
               </tr>
               <tr>
-                <th className="!text-left font-bold text-navy-900">Initial Investment (one-time)</th>
+                <th className="!text-left font-bold text-heading">Initial Investment (one-time)</th>
                 {OPTIONS.map((k) => (
                   <td key={k} className="r">
                     {fmtIDR(reco.snap[k].oneTime)}
@@ -236,7 +240,7 @@ export function Solutions() {
                 ))}
               </tr>
               <tr>
-                <th className="!text-left font-bold text-navy-900">Operational Cost (monthly)</th>
+                <th className="!text-left font-bold text-heading">Operational Cost (monthly)</th>
                 {OPTIONS.map((k) => (
                   <td key={k} className="r">
                     {fmtIDR(reco.snap[k].monthly)}
@@ -244,7 +248,7 @@ export function Solutions() {
                 ))}
               </tr>
               <tr>
-                <th className="!text-left font-bold text-navy-900">Implementation Risk</th>
+                <th className="!text-left font-bold text-heading">Implementation Risk</th>
                 {OPTIONS.map((k) => (
                   <td key={k} className="r">
                     {SOLUTIONS.find((s) => s.id === k)?.riskL}
@@ -252,7 +256,7 @@ export function Solutions() {
                 ))}
               </tr>
               <tr>
-                <th className="!text-left font-bold text-navy-900">Expected Business Value (relatif)</th>
+                <th className="!text-left font-bold text-heading">Expected Business Value (relatif)</th>
                 {OPTIONS.map((k) => (
                   <td key={k} className="r">
                     {Math.round((SOLUTIONS.find((s) => s.id === k)?.valueMult ?? 0) * 100)}%

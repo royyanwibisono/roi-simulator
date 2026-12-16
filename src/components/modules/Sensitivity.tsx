@@ -18,7 +18,7 @@ export function Sensitivity() {
   return (
     <div>
       <p className="mb-4 max-w-[900px] text-[13px] text-ink-soft">
-        Geser slider untuk menguji asumsi — hasil berubah <b className="text-navy-900">real-time</b>. Slider adalah
+        Geser slider untuk menguji asumsi — hasil berubah <b className="text-heading">real-time</b>. Slider adalah
         posisi relatif terhadap nilai dasar (100%).
       </p>
 
@@ -51,7 +51,7 @@ export function Sensitivity() {
                 <label className="text-[13px] font-semibold text-ink" htmlFor={`sens-${p.id}`}>
                   {p.l}
                 </label>
-                <output className="font-num text-[13px] font-bold text-navy-900" htmlFor={`sens-${p.id}`}>
+                <output className="font-num text-[13px] font-bold text-heading" htmlFor={`sens-${p.id}`}>
                   {value}%
                 </output>
                 <input
@@ -107,7 +107,7 @@ export function Sensitivity() {
                   tidak memengaruhi ROI klien
                 </span>
               )}
-              <span className="font-num font-semibold text-navy-900">
+              <span className="font-num font-semibold text-heading">
                 ±{row.dRoi.toFixed(0)} pt
                 <span className="ml-2 text-2xs font-normal text-ink-muted">
                   MRR&nbsp;B36 ±{fmtIDR(row.dMrr)}
@@ -161,7 +161,7 @@ export function Sensitivity() {
             <tbody>
               {sv.torn.slice(0, 6).map((row) => (
                 <tr key={row.id}>
-                  <th className="!text-left font-bold text-navy-900">{row.l}</th>
+                  <th className="!text-left font-bold text-heading">{row.l}</th>
                   <td className="r">{sens[row.id] ?? 100}%</td>
                   <td className="r">{fmtPct(row.rUp, 0)}</td>
                   <td className="r">{fmtPct(row.rDn, 0)}</td>

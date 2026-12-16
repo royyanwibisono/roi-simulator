@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { Doughnut, Bar } from 'react-chartjs-2';
 import type { ChartOptions } from 'chart.js';
 import { useStore } from '../../store/useStore';
+import { useResolvedTheme } from '../../store/useTheme';
 import { Card } from '../ui/Card';
 import { KPI } from '../ui/KPI';
 import { Chip } from '../ui/Chip';
@@ -10,13 +11,12 @@ import { NAV_ITEMS } from '../layout/navigation';
 import { exportDiscoveryCSV, exportJSON } from '../../utils/exportImport';
 import { counts, recalcAll } from '../../utils/calculations';
 import { fmtIDR, fmtN, fmtPct, fmtShort } from '../../utils/formatters';
-import { compactLegend, moneyAxis } from '../../utils/charts';
+import { chartPalette, compactLegend, moneyAxis } from '../../utils/charts';
 import { SCENARIOS } from '../../utils/constants';
-
-const COST_MIX_COLORS = ['#16294B', '#2E6BE6', '#0E8F9C', '#C9A227'];
 
 export function Dashboard() {
   const store = useStore();
+  const palette = chartPalette(useResolvedTheme());
   const { setModule, costs, discovery, solution, sens, classifications, challenges } = store;
   const calc = useMemo(() => recalcAll(store), [store]);
   const { roi, toho, reco, confidence, warnings } = calc;
@@ -36,7 +36,7 @@ export function Dashboard() {
           roi.cost.byGroup.service.once,
           recurringMonthly * roi.months
         ],
-        backgroundColor: COST_MIX_COLORS,
+        backgroundColor: [palette.navy, palette.blue, palette.teal, palette.gold],
         borderWidth: 0
       }
     ]
@@ -47,7 +47,7 @@ export function Dashboard() {
     labels: benefitBars.map((b) =>
       b.l.replace('Reduced ', '').replace('Improved ', '').replace('Better ', '')
     ),
-    datasets: [{ data: benefitBars.map((b) => Math.round(b.monthly)), backgroundColor: '#2E6BE6', borderRadius: 3 }]
+    datasets: [{ data: benefitBars.map((b) => Math.round(b.monthly)), backgroundColor: palette.blue, borderRadius: 3 }]
   };
 
   const mixOptions: ChartOptions<'doughnut'> = {
@@ -151,7 +151,7 @@ export function Dashboard() {
                     {String(i + 2).padStart(2, '0')}
                   </span>
                   <span className="min-w-0">
-                    <span className="block text-[13px] font-bold text-navy-900">{n.label}</span>
+                    <span className="block text-[13px] font-bold text-heading">{n.label}</span>
                     <span className="mt-0.5 block text-2xs leading-snug text-ink-muted">{n.sub}</span>
                   </span>
                 </button>
@@ -199,17 +199,17 @@ export function Dashboard() {
           <Card title="Prinsip Aplikasi">
             <div className="space-y-2.5 text-[13px] text-ink-soft">
               <p>
-                <b className="text-navy-900">TOHO GPS bukan sekadar penjual perangkat.</b> Tujuan aplikasi ini:
+                <b className="text-heading">TOHO GPS bukan sekadar penjual perangkat.</b> Tujuan aplikasi ini:
                 menggali kebutuhan → memverifikasi masalah → memilih solusi paling tepat secara teknis &amp;
                 ekonomis → menghitung investasi &amp; manfaat → menyusun business case profesional.
               </p>
               <p>
-                <b className="text-navy-900">Empat garis pemisah yang dijaga ketat:</b> (1) Client ROI ≠ TOHO profit ≠
+                <b className="text-heading">Empat garis pemisah yang dijaga ketat:</b> (1) Client ROI ≠ TOHO profit ≠
                 investor return; (2) asumsi selalu dilabeli dan dapat diedit; (3) solusi mengikuti kondisi klien, bukan
                 target penjualan; (4) hasil simulasi bukan jaminan.
               </p>
               <p>
-                <b className="text-navy-900">Mode:</b> Learning Mode menampilkan panel pembelajaran di setiap modul.
+                <b className="text-heading">Mode:</b> Learning Mode menampilkan panel pembelajaran di setiap modul.
                 Presentation Mode menyembunyikan materi internal untuk audiens eksternal.
               </p>
             </div>

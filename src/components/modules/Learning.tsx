@@ -65,7 +65,7 @@ export function Learning() {
         <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
           {GLOSSARY.map(([term, definition]) => (
             <div key={term} className="border-l-2 border-line pl-2.5">
-              <dt className="text-[12.5px] font-bold text-navy-900">{term}</dt>
+              <dt className="text-[12.5px] font-bold text-heading">{term}</dt>
               <dd className="text-2xs text-ink-soft">{definition}</dd>
             </div>
           ))}

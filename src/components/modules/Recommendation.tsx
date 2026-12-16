@@ -4,6 +4,7 @@ import { Card } from '../ui/Card';
 import { KPI } from '../ui/KPI';
 import { Chip } from '../ui/Chip';
 import { LearnPanel } from '../ui/LearnPanel';
+import { OfferedProducts } from '../ui/OfferedProducts';
 import { SOLUTIONS } from '../../utils/constants';
 import { calcRecommendation } from '../../utils/calculations';
 import { fmtIDR, fmtPct } from '../../utils/formatters';
@@ -48,9 +49,11 @@ export function Recommendation() {
     <div>
       <p className="mb-4 max-w-[900px] text-[13px] text-ink-soft">
         Rekomendasi disusun dari hasil assessment, perbandingan opsi, dan kelayakan finansial. Jika investasi belum
-        layak, rekomendasi yang jujur adalah <b className="text-navy-900">pilot project / assessment lanjutan / solusi
+        layak, rekomendasi yang jujur adalah <b className="text-heading">pilot project / assessment lanjutan / solusi
         bertahap</b> — bukan memaksa penjualan.
       </p>
+
+      <OfferedProducts className="mb-4" />
 
       <article className="card border-t-4 border-t-gold">
         <header className="card-h">
@@ -109,23 +112,23 @@ export function Recommendation() {
           <h4 className="sec-title !text-[13.5px]">Main Risks</h4>
           <ul className="mb-3 ml-4 list-disc space-y-1 text-[13.5px] text-ink-soft">
             <li>
-              <b className="text-navy-900">Verifikasi data:</b> baseline manfaat (downtime, BBM, ritase) masih
+              <b className="text-heading">Verifikasi data:</b> baseline manfaat (downtime, BBM, ritase) masih
               Simulation Assumption — wajib assessment sebelum angka dipakai dalam kontrak.
             </li>
             {r.connBad && (
               <li>
-                <b className="text-navy-900">Konektivitas:</b> blindspot/coverage terbatas — pilih perangkat store &amp;
+                <b className="text-heading">Konektivitas:</b> blindspot/coverage terbatas — pilih perangkat store &amp;
                 forward dan uji sebelum rollout penuh.
               </li>
             )}
             {solution.risk === 'high' && (
               <li>
-                <b className="text-navy-900">Risiko migrasi:</b> deployment penuh berisiko downtime monitoring selama
+                <b className="text-heading">Risiko migrasi:</b> deployment penuh berisiko downtime monitoring selama
                 instalasi — jadwalkan bertahap per area/shift.
               </li>
             )}
             <li>
-              <b className="text-navy-900">Adopsi pengguna:</b> manfaat operasional (idle, BBM, supervisi) butuh
+              <b className="text-heading">Adopsi pengguna:</b> manfaat operasional (idle, BBM, supervisi) butuh
               kebijakan &amp; disiplin — tanpa itu, improvement tidak terealisasi.
             </li>
           </ul>
@@ -144,7 +147,7 @@ export function Recommendation() {
               <tbody>
                 {TIMELINE.map((row) => (
                   <tr key={row.phase}>
-                    <th className="!text-left font-bold text-navy-900">{row.phase}</th>
+                    <th className="!text-left font-bold text-heading">{row.phase}</th>
                     <td>
                       {row.duration ||
                         (r.rec === 'C' ? '8–12 minggu' : '4–8 minggu')}

@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { exportJSON, triggerImportDialog } from './utils/exportImport';
 import { Layout } from './components/layout/Layout';
 import { useStore } from './store/useStore';
+import { useThemeDocument } from './store/useTheme';
 import { Dashboard } from './components/modules/Dashboard';
 import { Discovery } from './components/modules/Discovery';
 import { Solutions } from './components/modules/Solutions';
@@ -53,6 +54,7 @@ function useGlobalShortcuts() {
 function App() {
   const currentModule = useStore((s) => s.currentModule);
   useGlobalShortcuts();
+  useThemeDocument();
 
   return <Layout>{MODULES[currentModule] ?? <Dashboard />}</Layout>;
 }

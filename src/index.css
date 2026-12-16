@@ -2,6 +2,124 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Design tokens. Every surface, line, type and semantic colour resolves to an
+ * RGB channel triple so Tailwind opacity modifiers keep working. Dark mode only
+ * swaps these variables; the navy control-room chrome stays constant.
+ * Dark overrides live inside `@media screen` so printing always uses Light.
+ */
+:root {
+  color-scheme: light;
+
+  --c-paper: 241 244 249;
+  --c-surface: 255 255 255;
+  --c-heading: 11 21 38;
+  --c-line: 220 227 238;
+  --c-line-soft: 232 237 245;
+  --c-ink: 21 34 56;
+  --c-ink-soft: 68 83 107;
+  --c-ink-muted: 110 125 149;
+
+  --c-blue: 46 107 230;
+  --c-blue-600: 36 86 196;
+  --c-blue-100: 227 236 251;
+  --c-blue-50: 240 245 254;
+
+  --c-gold: 201 162 39;
+  --c-gold-600: 168 135 29;
+  --c-gold-100: 247 239 216;
+
+  --c-pos: 24 138 94;
+  --c-pos-100: 225 243 235;
+  --c-neg: 196 66 63;
+  --c-neg-100: 251 233 232;
+  --c-warn: 185 110 20;
+  --c-warn-100: 251 240 223;
+  --c-royal: 110 79 163;
+  --c-royal-100: 240 234 249;
+  --c-surf: 14 143 156;
+  --c-surf-100: 226 244 246;
+
+  --c-chip-blue: 37 78 158;
+  --c-chip-green: 18 104 74;
+  --c-chip-amber: 138 83 16;
+  --c-chip-red: 149 48 46;
+  --c-chip-purple: 85 58 128;
+  --c-chip-teal: 11 106 116;
+  --c-chip-gold: 125 99 20;
+  --c-chip-gray-bg: 237 241 247;
+  --c-chip-gray: 81 97 124;
+
+  --c-banner-gold-border: 228 211 148;
+  --c-banner-gold-text: 95 74 13;
+  --c-banner-info-border: 188 208 245;
+  --c-banner-info-text: 40 64 110;
+  --c-banner-warn-border: 237 211 168;
+  --c-banner-warn-text: 122 74 12;
+  --c-banner-err-border: 240 194 193;
+  --c-banner-err-text: 139 47 45;
+
+  --c-learn-summary: 107 84 16;
+  --c-learn-head: 125 99 20;
+}
+
+@media screen {
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+
+    --c-paper: 10 18 32;
+    --c-surface: 16 27 46;
+    --c-heading: 240 245 253;
+    --c-line: 38 54 82;
+    --c-line-soft: 28 42 66;
+    --c-ink: 228 235 247;
+    --c-ink-soft: 180 194 216;
+    --c-ink-muted: 133 150 178;
+
+    --c-blue: 91 141 240;
+    --c-blue-600: 63 114 220;
+    --c-blue-100: 29 49 87;
+    --c-blue-50: 20 36 63;
+
+    --c-gold: 217 179 60;
+    --c-gold-600: 184 149 42;
+    --c-gold-100: 46 40 23;
+
+    --c-pos: 61 174 128;
+    --c-pos-100: 18 50 39;
+    --c-neg: 224 112 109;
+    --c-neg-100: 58 31 33;
+    --c-warn: 217 152 69;
+    --c-warn-100: 54 40 22;
+    --c-royal: 155 130 206;
+    --c-royal-100: 42 35 64;
+    --c-surf: 47 179 191;
+    --c-surf-100: 18 49 58;
+
+    --c-chip-blue: 169 197 255;
+    --c-chip-green: 126 214 174;
+    --c-chip-amber: 232 177 106;
+    --c-chip-red: 240 155 152;
+    --c-chip-purple: 196 174 232;
+    --c-chip-teal: 110 205 212;
+    --c-chip-gold: 226 190 95;
+    --c-chip-gray-bg: 28 42 66;
+    --c-chip-gray: 163 179 203;
+
+    --c-banner-gold-border: 92 78 36;
+    --c-banner-gold-text: 232 213 155;
+    --c-banner-info-border: 47 72 122;
+    --c-banner-info-text: 169 197 255;
+    --c-banner-warn-border: 92 65 32;
+    --c-banner-warn-text: 232 177 106;
+    --c-banner-err-border: 100 48 49;
+    --c-banner-err-text: 240 155 152;
+
+    --c-learn-summary: 226 190 95;
+    --c-learn-head: 217 179 60;
+  }
+}
+
 @layer base {
   html {
     font-size: 15px;
@@ -16,7 +134,7 @@
   h2,
   h3,
   h4 {
-    @apply font-display text-navy-900;
+    @apply font-display text-heading;
     line-height: 1.3;
   }
 
@@ -48,7 +166,7 @@
 @layer components {
   /* ---------- Surface ---------- */
   .card {
-    @apply bg-white border border-line rounded-card mb-4 overflow-hidden;
+    @apply bg-surface border border-line rounded-card mb-4 overflow-hidden;
   }
 
   .card-h {
@@ -64,7 +182,7 @@
   }
 
   .sec-title {
-    @apply flex items-center gap-2.5 text-[15px] font-bold text-navy-900 mt-6 mb-3;
+    @apply flex items-center gap-2.5 text-[15px] font-bold text-heading mt-6 mb-3;
   }
 
   .sec-title::before {
@@ -94,7 +212,7 @@
   }
 
   .btn-ghost {
-    @apply bg-white text-ink-soft border-line hover:bg-blue-50 hover:text-navy-900 hover:border-blue;
+    @apply bg-surface text-ink-soft border-line hover:bg-blue-50 hover:text-heading hover:border-blue;
   }
 
   .btn-quiet {
@@ -102,7 +220,7 @@
   }
 
   .btn-danger {
-    @apply bg-white text-neg border-line hover:bg-neg-100 hover:border-neg/40;
+    @apply bg-surface text-neg border-line hover:bg-neg-100 hover:border-neg/40;
   }
 
   .lbl {
@@ -110,7 +228,7 @@
   }
 
   .inp {
-    @apply w-full px-2.5 py-2 bg-white border border-line rounded-lg text-[13px] text-ink transition-shadow;
+    @apply w-full px-2.5 py-2 bg-surface border border-line rounded-lg text-[13px] text-ink transition-shadow;
   }
 
   .inp:focus {
@@ -134,11 +252,11 @@
   }
 
   .seg-btn:hover {
-    @apply text-navy-900;
+    @apply text-heading;
   }
 
   .seg-btn-on {
-    @apply bg-white text-navy-900 shadow-[0_1px_2px_rgba(16,30,56,.12)];
+    @apply bg-surface text-heading shadow-[0_1px_2px_rgba(16,30,56,.12)];
   }
 
   /* ---------- Chips & badges ---------- */
@@ -151,28 +269,36 @@
   }
 
   .chip-blue {
-    @apply bg-blue-100 text-[#254e9e];
+    @apply bg-blue-100;
+    color: rgb(var(--c-chip-blue));
   }
   .chip-green {
-    @apply bg-pos-100 text-[#12684a];
+    @apply bg-pos-100;
+    color: rgb(var(--c-chip-green));
   }
   .chip-amber {
-    @apply bg-warn-100 text-[#8a5310];
+    @apply bg-warn-100;
+    color: rgb(var(--c-chip-amber));
   }
   .chip-red {
-    @apply bg-neg-100 text-[#95302e];
+    @apply bg-neg-100;
+    color: rgb(var(--c-chip-red));
   }
   .chip-purple {
-    @apply bg-royal-100 text-[#553a80];
+    @apply bg-royal-100;
+    color: rgb(var(--c-chip-purple));
   }
   .chip-teal {
-    @apply bg-surf-100 text-[#0b6a74];
+    @apply bg-surf-100;
+    color: rgb(var(--c-chip-teal));
   }
   .chip-gold {
-    @apply bg-gold-100 text-[#7d6314];
+    @apply bg-gold-100;
+    color: rgb(var(--c-chip-gold));
   }
   .chip-gray {
-    @apply bg-[#EDF1F7] text-[#51617c];
+    background: rgb(var(--c-chip-gray-bg));
+    color: rgb(var(--c-chip-gray));
   }
   .chip-navy {
     @apply bg-navy-800 text-white;
@@ -180,7 +306,7 @@
 
   /* ---------- KPI strip ---------- */
   .kpi {
-    @apply bg-white border border-line rounded-card px-4 py-3.5 border-t-[3px] border-t-blue;
+    @apply bg-surface border border-line rounded-card px-4 py-3.5 border-t-[3px] border-t-blue;
   }
 
   .kpi-gold {
@@ -204,7 +330,7 @@
   }
 
   .kpi-value {
-    @apply mt-1 text-[21px] font-extrabold text-navy-900 font-num leading-tight break-words;
+    @apply mt-1 text-[21px] font-extrabold text-heading font-num leading-tight break-words;
   }
 
   .kpi-sub {
@@ -234,7 +360,7 @@
   }
 
   .tbl tfoot td {
-    @apply bg-blue-50 px-2.5 py-2 font-bold text-navy-900;
+    @apply bg-blue-50 px-2.5 py-2 font-bold text-heading;
   }
 
   /* ---------- Banners ---------- */
@@ -243,20 +369,28 @@
   }
 
   .banner b {
-    @apply text-navy-900;
+    @apply text-heading;
   }
 
   .banner-gold {
-    @apply bg-gold-100 border-[#E4D394] text-[#5f4a0d];
+    @apply bg-gold-100;
+    border-color: rgb(var(--c-banner-gold-border));
+    color: rgb(var(--c-banner-gold-text));
   }
   .banner-info {
-    @apply bg-blue-50 border-[#BCD0F5] text-[#28406e];
+    @apply bg-blue-50;
+    border-color: rgb(var(--c-banner-info-border));
+    color: rgb(var(--c-banner-info-text));
   }
   .banner-warn {
-    @apply bg-warn-100 border-[#EDD3A8] text-[#7a4a0c];
+    @apply bg-warn-100;
+    border-color: rgb(var(--c-banner-warn-border));
+    color: rgb(var(--c-banner-warn-text));
   }
   .banner-err {
-    @apply bg-neg-100 border-[#F0C2C1] text-[#8b2f2d];
+    @apply bg-neg-100;
+    border-color: rgb(var(--c-banner-err-border));
+    color: rgb(var(--c-banner-err-text));
   }
 
   /* ---------- Learning panel ---------- */
@@ -265,7 +399,8 @@
   }
 
   .learn > summary {
-    @apply cursor-pointer px-3.5 py-2.5 text-[13px] font-bold text-[#6b5410] select-none;
+    @apply cursor-pointer px-3.5 py-2.5 text-[13px] font-bold select-none;
+    color: rgb(var(--c-learn-summary));
   }
 
   .learn-b {
@@ -277,7 +412,8 @@
   }
 
   .learn-h {
-    @apply text-2xs font-bold uppercase tracking-[0.06em] text-[#7d6314];
+    @apply text-2xs font-bold uppercase tracking-[0.06em];
+    color: rgb(var(--c-learn-head));
   }
 
   .learn-sec p {
@@ -302,15 +438,18 @@
   }
 
   .warn-list li.err {
-    @apply bg-neg-100 border-[#F0C2C1] text-[#8b2f2d];
+    @apply bg-neg-100 text-neg;
+    border-color: rgb(var(--c-banner-err-border));
   }
 
   .warn-list li.warn {
-    @apply bg-warn-100 border-[#EDD3A8] text-[#7a4a0c];
+    @apply bg-warn-100 text-warn;
+    border-color: rgb(var(--c-banner-warn-border));
   }
 
   .warn-list li.ok {
-    @apply bg-pos-100 border-[#B9E0CE] text-[#12684a];
+    @apply bg-pos-100 text-pos;
+    border-color: rgb(var(--c-pos) / 0.35);
   }
 
   .nav-rail {

@@ -8,7 +8,7 @@ import {
   PERIODS,
   SCENARIOS,
   SENS_PARAMS
-} from './constants';
+} from './constants.ts';
 import type { BenefitDef, SolutionOption } from './constants';
 import type { AppState } from '../types';
 
@@ -35,43 +35,137 @@ export function safeDiv(a: number, b: number): number {
   return b && isFinite(b) && b !== 0 ? a / b : 0;
 }
 
+function costQty(state: AppState, key: string): number {
+  return Math.max(num((state.costs as unknown as Record<string, unknown>)[key]), 0);
+}
+
 export function counts(state: AppState) {
   const vehicle = num(state.discovery.vehicles);
   const heavy = num(state.discovery.heavyEquipment);
   const person = num(state.discovery.personnel);
   const unit = vehicle + heavy;
-  const replaced = num(state.costs.replacedUnits);
-  /* Replacement units are split across segments in proportion to the fleet mix. */
-  const replacedVeh = unit > 0 ? Math.round((replaced * vehicle) / unit) : 0;
+  const damagedHeavy = costQty(state, 'damagedHeavy');
+  const damagedVehicle = costQty(state, 'damagedVehicle');
+  const damagedPerson = costQty(state, 'damagedPerson');
+  const replacedHeavy = costQty(state, 'replacedHeavy');
+  const replacedVehicle = costQty(state, 'replacedVehicle');
+  const replacedPerson = costQty(state, 'replacedPerson');
+  const damaged = damagedHeavy + damagedVehicle + damagedPerson;
+  const replaced = replacedHeavy + replacedVehicle + replacedPerson;
   return {
     vehicle,
     heavy,
     person,
     unit,
-    damaged: num(state.costs.damagedUnits),
+    offeredTotal: unit + person,
+    damaged,
+    damagedFleet: damagedHeavy + damagedVehicle,
     replaced,
-    blindspot: num(state.costs.blindspotUnits),
-    replacedVeh,
-    replacedHeavy: Math.max(replaced - replacedVeh, 0),
+    blindspot: costQty(state, 'blindspotVehicle') + costQty(state, 'blindspotHeavy'),
+    replacedVeh: replacedVehicle,
+    replacedHeavy,
+    replacedPerson,
     /* Offline units that are not fully dead are recovered through installation work, not device repair. */
-    installFix: Math.max(num(state.costs.damagedUnits) - replaced, 0)
+    installFix: Math.max(damagedHeavy - replacedHeavy, 0) + Math.max(damagedVehicle - replacedVehicle, 0),
+    installFixVeh: Math.max(damagedVehicle - replacedVehicle, 0),
+    installFixHeavy: Math.max(damagedHeavy - replacedHeavy, 0),
+    blindspotVeh: costQty(state, 'blindspotVehicle'),
+    blindspotHeavy: costQty(state, 'blindspotHeavy')
   };
 }
+
+/**
+ * Quantities for the products actually being offered. A segment with `qty: null`
+ * follows Discovery; an explicit number overrides it. Damage, replacement and
+ * blindspot assumptions are entered per product and are ignored when that
+ * product is not offered.
+ */
+export function offeredCounts(state: AppState) {
+  const offer = state.offer;
+  const resolveQty = (segment: 'heavy' | 'vehicle' | 'person', discovered: number): number => {
+    const item = offer?.[segment];
+    if (item && !item.enabled) return 0;
+    return item?.qty == null ? discovered : Math.max(num(item.qty), 0);
+  };
+  const active = (segment: 'heavy' | 'vehicle' | 'person'): boolean => offer?.[segment]?.enabled ?? true;
+
+  const vehicle = resolveQty('vehicle', num(state.discovery.vehicles));
+  const heavy = resolveQty('heavy', num(state.discovery.heavyEquipment));
+  const person = resolveQty('person', num(state.discovery.personnel));
+  const unit = vehicle + heavy;
+  const offeredTotal = unit + person;
+
+  const damagedHeavy = active('heavy') ? costQty(state, 'damagedHeavy') : 0;
+  const damagedVehicle = active('vehicle') ? costQty(state, 'damagedVehicle') : 0;
+  const damagedPerson = active('person') ? costQty(state, 'damagedPerson') : 0;
+  const replacedHeavy = active('heavy') ? costQty(state, 'replacedHeavy') : 0;
+  const replacedVeh = active('vehicle') ? costQty(state, 'replacedVehicle') : 0;
+  const replacedPerson = active('person') ? costQty(state, 'replacedPerson') : 0;
+  const blindspotHeavy = active('heavy') ? costQty(state, 'blindspotHeavy') : 0;
+  const blindspotVeh = active('vehicle') ? costQty(state, 'blindspotVehicle') : 0;
+
+  const installFixHeavy = Math.max(damagedHeavy - replacedHeavy, 0);
+  const installFixVeh = Math.max(damagedVehicle - replacedVeh, 0);
+
+  /*
+   * Hardware units the client actually buys: full-deployment hardware lines when
+   * active (Option C), otherwise replacement hardware lines (Option A/B).
+   */
+  const purchased = (segment: 'heavy' | 'vehicle' | 'person', offered: number, replacedQty: number,
+    fullLine: string, replacementLine: string): number => {
+    if (!active(segment)) return 0;
+    if (state.costs['en_' + fullLine]) return offered;
+    if (state.costs['en_' + replacementLine]) return replacedQty;
+    return 0;
+  };
+  const purchasedHeavy = purchased('heavy', heavy, replacedHeavy, 'trackerHeavy', 'trackerRepHeavy');
+  const purchasedVeh = purchased('vehicle', vehicle, replacedVeh, 'trackerVeh', 'trackerRepVeh');
+  const purchasedPerson = purchased('person', person, replacedPerson, 'trackerPerson', 'trackerRepPerson');
+
+  return {
+    vehicle,
+    heavy,
+    person,
+    unit,
+    offeredTotal,
+    damaged: damagedHeavy + damagedVehicle + damagedPerson,
+    replaced: replacedHeavy + replacedVeh + replacedPerson,
+    replacedHeavy,
+    replacedVeh,
+    replacedPerson,
+    installFix: installFixHeavy + installFixVeh,
+    installFixHeavy,
+    installFixVeh,
+    blindspot: blindspotHeavy + blindspotVeh,
+    blindspotHeavy,
+    blindspotVeh,
+    purchasedHeavy,
+    purchasedVeh,
+    purchasedPerson
+  };
+}
+
+export type OfferedCounts = ReturnType<typeof offeredCounts>;
 
 function costFactor(tag: string | null, O: Overrides): number {
   if (!tag || !O) return 1;
   return num(O[tag]) || 1;
 }
 
-function qtyFor(basis: string, c: ReturnType<typeof counts>): number {
+function qtyFor(basis: string, c: OfferedCounts): number {
   if (basis === 'flat') return 1;
   return num((c as unknown as Record<string, number>)[basis]);
 }
 
+function isScopeActive(state: AppState, scope: (typeof COST_LINES)[number]['scope']): boolean {
+  if (scope === 'shared') return true;
+  return state.offer?.[scope]?.enabled ?? true;
+}
+
 export function calcCosts(state: AppState, O: Overrides = {}) {
-  const c = counts(state);
+  const c = offeredCounts(state);
   const lines = COST_LINES.map((l) => {
-    const enabled = !!state.costs['en_' + l.id];
+    const enabled = !!state.costs['en_' + l.id] && isScopeActive(state, l.scope);
     const val = num(state.costs[l.id]) * costFactor(l.tag, O);
     const qty = qtyFor(l.basis, c);
     return {
@@ -81,6 +175,7 @@ export function calcCosts(state: AppState, O: Overrides = {}) {
       basis: l.basis,
       freq: l.freq,
       tag: l.tag,
+      scope: l.scope,
       enabled,
       val,
       qty,
@@ -334,7 +429,7 @@ export function calcSolutionScores(state: AppState): SolutionScores {
   const connPoor = (state.discovery.connCondition || '').startsWith('poor');
   const connPartial = (state.discovery.connCondition || '').startsWith('partial');
   const needPerson = state.challenges.includes('personMon');
-  const damagedShare = c.unit ? clamp(c.damaged / c.unit, 0, 1) * 100 : 0;
+  const damagedShare = c.unit ? clamp(c.damagedFleet / c.unit, 0, 1) * 100 : 0;
 
   const feas = {
     A: clamp(Math.round((condFeas[cond] ?? 60) - (damagedShare > 40 ? 20 : 0) - (connPartial ? 8 : 0) - (connPoor ? 18 : 0)), 5, 100),
@@ -609,13 +704,13 @@ export interface OptionSnapshot {
 }
 
 export function optionSnapshot(state: AppState, opt: SolutionOption): OptionSnapshot {
-  const c = counts(state);
+  const c = offeredCounts(state);
   let oneTime = 0;
   let monthly = 0;
   let hwOnce = 0;
   COST_LINES.forEach((l) => {
     const prof = l.prof[opt];
-    if (!prof || !prof[0]) return;
+    if (!prof || !prof[0] || !isScopeActive(state, l.scope)) return;
     const val = prof.length > 1 ? num(prof[1]) : l.def;
     const total = val * qtyFor(l.basis, c);
     if (l.freq === 'once') {
@@ -631,7 +726,7 @@ export function optionSnapshot(state: AppState, opt: SolutionOption): OptionSnap
 export function calcRecommendation(state: AppState) {
   const c = counts(state);
   const total = c.unit || 1;
-  const damageRate = clamp(c.damaged / total, 0, 1);
+  const damageRate = clamp(c.damagedFleet / total, 0, 1);
   const cond = (state.discovery.hwCondition || '').split(' ')[0];
   const conn = state.discovery.connCondition || '';
   const connBad = conn.startsWith('partial') || conn.startsWith('poor');
@@ -707,8 +802,9 @@ export type RecommendationResult = ReturnType<typeof calcRecommendation>;
 export function validateAll(state: AppState): ValidationWarning[] {
   const warnings: ValidationWarning[] = [];
   const total = num(state.discovery.vehicles) + num(state.discovery.heavyEquipment);
-  const damaged = num(state.costs.damagedUnits);
-  const replaced = num(state.costs.replacedUnits);
+  /* Fleet damage rate compares like with like; personnel wearable quantities are separate. */
+  const damaged = costQty(state, 'damagedHeavy') + costQty(state, 'damagedVehicle');
+  const replaced = costQty(state, 'replacedHeavy') + costQty(state, 'replacedVehicle');
 
   if (total <= 0) {
     warnings.push({

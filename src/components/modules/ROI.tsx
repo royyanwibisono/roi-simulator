@@ -2,16 +2,18 @@ import { useMemo, useState } from 'react';
 import { Bar, Chart, Doughnut } from 'react-chartjs-2';
 import type { ChartOptions } from 'chart.js';
 import { useStore } from '../../store/useStore';
+import { useResolvedTheme } from '../../store/useTheme';
 import { Card } from '../ui/Card';
 import { KPI } from '../ui/KPI';
 import { Input } from '../ui/Input';
 import { LearnPanel } from '../ui/LearnPanel';
+import { OfferedProducts } from '../ui/OfferedProducts';
 import { ConfidenceChip } from '../ui/Chip';
 import { BENEFIT_DEFS, COVERAGE_DEF, PERIODS, SCENARIOS } from '../../utils/constants';
 import type { BenefitDef, Confidence, SolutionOption } from '../../utils/constants';
-import { calcROI, roiScenarioList } from '../../utils/calculations';
+import { calcROI, offeredCounts, roiScenarioList } from '../../utils/calculations';
 import { fmtIDR, fmtPct } from '../../utils/formatters';
-import { PALETTE, compactLegend, moneyAxis, percentAxis } from '../../utils/charts';
+import { chartPalette, compactLegend, moneyAxis, percentAxis } from '../../utils/charts';
 import type { BarLineData } from '../../utils/charts';
 
 const OPTIONS: SolutionOption[] = ['A', 'B', 'C'];
@@ -24,6 +26,7 @@ function shortenBenefit(label: string): string {
 
 export function ROI() {
   const store = useStore();
+  const palette = chartPalette(useResolvedTheme());
   const { roi, solution, updateROI } = store;
   const [coverageOption, setCoverageOption] = useState<SolutionOption>(
     solution.selectedOption ?? 'B'
@@ -31,6 +34,7 @@ export function ROI() {
   const r = useMemo(() => calcROI(store), [store]);
   const scenarioResults = useMemo(() => roiScenarioList(store), [store]);
   const activeOption: SolutionOption = solution.selectedOption ?? 'B';
+  const oc = offeredCounts(store);
 
   const cashData: BarLineData = {
     labels: r.cash.map((row) => `B${row.m}`),
@@ -38,14 +42,14 @@ export function ROI() {
       {
         label: 'Net cash flow',
         data: r.cash.map((row) => Math.round(row.net)),
-        backgroundColor: r.cash.map((row) => (row.net >= 0 ? 'rgba(24,138,94,.55)' : 'rgba(196,66,63,.55)')),
+        backgroundColor: r.cash.map((row) => (row.net >= 0 ? palette.pos : palette.neg)),
         borderRadius: 2
       },
       {
         label: 'Cumulative',
         data: r.cash.map((row) => Math.round(row.cum)),
         type: 'line' as const,
-        borderColor: '#C9A227',
+        borderColor: palette.gold,
         backgroundColor: 'transparent',
         tension: 0.3,
         pointRadius: 2,
@@ -60,7 +64,7 @@ export function ROI() {
     datasets: [
       {
         data: benefitIds.map((id) => Math.round(r.benefitShare[id] * 100)),
-        backgroundColor: PALETTE,
+        backgroundColor: palette.multi,
         borderWidth: 0
       }
     ]
@@ -72,9 +76,7 @@ export function ROI() {
       {
         label: 'ROI %',
         data: scenarioResults.map((s) => Math.round(s.roiPct)),
-        backgroundColor: scenarioResults.map((s) =>
-          s.roiPct >= 0 ? 'rgba(24,138,94,.6)' : 'rgba(196,66,63,.6)'
-        ),
+        backgroundColor: scenarioResults.map((s) => (s.roiPct >= 0 ? palette.pos : palette.neg)),
         borderRadius: 3
       }
     ]
@@ -115,9 +117,20 @@ export function ROI() {
   return (
     <div>
       <p className="mb-4 max-w-[900px] text-[13px] text-ink-soft">
-        Mengukur manfaat finansial bagi <b className="text-navy-900">KLIEN</b> — terpisah dari profit TOHO. Setiap
+        Mengukur manfaat finansial bagi <b className="text-heading">KLIEN</b> — terpisah dari profit TOHO. Setiap
         kategori manfaat memerlukan baseline, persentase improvement, sumber data, dan tingkat keyakinan.
       </p>
+
+      <OfferedProducts className="mb-4" />
+
+      {oc.unit === 0 && (
+        <div className="banner banner-info">
+          <span>
+            Tidak ada produk armada (kendaraan/alat berat) yang ditawarkan — pastikan manfaat berbasis armada tidak
+            diklaim di proposal, atau tawarkan produk armada di Cost Estimation.
+          </span>
+        </div>
+      )}
 
       <Card title="Parameter Simulasi">
         <div className="grid gap-4 lg:grid-cols-2">
@@ -263,7 +276,7 @@ export function ROI() {
                       />
                     </td>
                     <td>
-                      <b className="text-navy-900">{b.l}</b>
+                      <b className="text-heading">{b.l}</b>
                       {b.nonFin && <span className="ml-2 chip chip-teal">Non-Finansial</span>}
                       <div className="mt-0.5 text-2xs text-ink-muted">{b.formula}</div>
                     </td>
@@ -289,10 +302,10 @@ export function ROI() {
                       ))}
                     </td>
                     <td className="r">{row ? Math.round(row.cov * 100) : 100}%</td>
-                    <td className="r font-bold text-navy-900">{row && row.monthly > 0 ? fmtIDR(row.monthly) : '—'}</td>
+                    <td className="r font-bold text-heading">{row && row.monthly > 0 ? fmtIDR(row.monthly) : '—'}</td>
                     <td className="r">
                       <select
-                        className="rounded-md border border-line bg-white px-1.5 py-1 text-2xs"
+                        className="rounded-md border border-line bg-surface px-1.5 py-1 text-2xs"
                         value={st?.conf ?? 'medium'}
                         aria-label={`Confidence ${b.l}`}
                         onChange={(e) => updateBenefit(b, { conf: e.target.value })}

@@ -3,6 +3,7 @@ import { useStore } from '../../store/useStore';
 import { calcConfidence } from '../../utils/calculations';
 import { DISCOVERY_FIELDS } from '../../utils/constants';
 import { GlossaryQuickView } from '../ui/GlossaryQuickView';
+import { ThemeToggle } from '../ui/ThemeToggle';
 import { navItem } from './navigation';
 import { Icon } from '../ui/Icon';
 
@@ -30,7 +31,7 @@ export function Topbar({ onOpenNav }: TopbarProps) {
   return (
     <header
       id="app-topbar"
-      className="sticky top-0 z-30 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-white/95 px-[26px] py-3 backdrop-blur"
+      className="sticky top-0 z-30 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-surface/95 px-[26px] py-3 backdrop-blur"
     >
       <button
         type="button"
@@ -47,6 +48,8 @@ export function Topbar({ onOpenNav }: TopbarProps) {
       </div>
 
       <div id="app-topbar-actions" className="flex flex-wrap items-center justify-end gap-2">
+        <ThemeToggle />
+
         <span
           className="hidden items-center gap-1.5 text-2xs text-ink-muted xl:flex"
           title="Kelengkapan isian Client Discovery"

@@ -79,7 +79,7 @@ export function GlossaryQuickView({ open, onClose }: GlossaryQuickViewProps): Re
         role="dialog"
         aria-modal="true"
         aria-labelledby="glossary-title"
-        className="relative flex h-full w-full max-w-[460px] animate-[drawer-in_180ms_ease-out] flex-col border-l border-line bg-white shadow-pop"
+        className="relative flex h-full w-full max-w-[460px] animate-[drawer-in_180ms_ease-out] flex-col border-l border-line bg-surface shadow-pop"
       >
         <header className="flex items-start justify-between gap-3 bg-navy-900 px-5 py-4">
           <div>
@@ -133,8 +133,7 @@ export function GlossaryQuickView({ open, onClose }: GlossaryQuickViewProps): Re
           {groups.length === 0 ? (
             <div className="py-10 text-center">
               <p className="text-[13px] text-ink-soft">
-                Tidak ada istilah yang cocok dengan “{query.trim()}”. Gunakan <b>Hapus filter</b> untuk melihat semua
-                istilah.
+                Tidak ada istilah yang cocok dengan “{query.trim()}”. Gunakan <b>Clear</b> untuk melihat semua istilah.
               </p>
             </div>
           ) : (
@@ -144,7 +143,7 @@ export function GlossaryQuickView({ open, onClose }: GlossaryQuickViewProps): Re
                 <dl className="grid gap-2.5">
                   {group.entries.map(([term, definition]) => (
                     <div key={term} className="border-l-2 border-gold/60 pl-3">
-                      <dt className="text-[13px] font-bold text-navy-900">{term}</dt>
+                      <dt className="text-[13px] font-bold text-heading">{term}</dt>
                       <dd className="text-2xs text-ink-soft">{definition}</dd>
                     </div>
                   ))}

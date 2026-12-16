@@ -13,39 +13,58 @@ export default {
   theme: {
     extend: {
       colors: {
+        /* Surface & type tokens resolve to CSS variables so Light/Dark themes swap in one place. */
+        paper: 'rgb(var(--c-paper) / <alpha-value>)',
+        surface: 'rgb(var(--c-surface) / <alpha-value>)',
+        heading: 'rgb(var(--c-heading) / <alpha-value>)',
+        line: {
+          DEFAULT: 'rgb(var(--c-line) / <alpha-value>)',
+          soft: 'rgb(var(--c-line-soft) / <alpha-value>)'
+        },
+        ink: {
+          DEFAULT: 'rgb(var(--c-ink) / <alpha-value>)',
+          soft: 'rgb(var(--c-ink-soft) / <alpha-value>)',
+          muted: 'rgb(var(--c-ink-muted) / <alpha-value>)'
+        },
+        blue: {
+          DEFAULT: 'rgb(var(--c-blue) / <alpha-value>)',
+          600: 'rgb(var(--c-blue-600) / <alpha-value>)',
+          100: 'rgb(var(--c-blue-100) / <alpha-value>)',
+          50: 'rgb(var(--c-blue-50) / <alpha-value>)'
+        },
+        gold: {
+          DEFAULT: 'rgb(var(--c-gold) / <alpha-value>)',
+          600: 'rgb(var(--c-gold-600) / <alpha-value>)',
+          100: 'rgb(var(--c-gold-100) / <alpha-value>)'
+        },
+        pos: {
+          DEFAULT: 'rgb(var(--c-pos) / <alpha-value>)',
+          100: 'rgb(var(--c-pos-100) / <alpha-value>)'
+        },
+        neg: {
+          DEFAULT: 'rgb(var(--c-neg) / <alpha-value>)',
+          100: 'rgb(var(--c-neg-100) / <alpha-value>)'
+        },
+        warn: {
+          DEFAULT: 'rgb(var(--c-warn) / <alpha-value>)',
+          100: 'rgb(var(--c-warn-100) / <alpha-value>)'
+        },
+        royal: {
+          DEFAULT: 'rgb(var(--c-royal) / <alpha-value>)',
+          100: 'rgb(var(--c-royal-100) / <alpha-value>)'
+        },
+        surf: {
+          DEFAULT: 'rgb(var(--c-surf) / <alpha-value>)',
+          100: 'rgb(var(--c-surf-100) / <alpha-value>)'
+        },
+        /* Control-room chrome stays deep navy in both themes. */
         navy: {
           950: '#070D18',
           900: '#0B1526',
           800: '#101E38',
           700: '#16294B',
           600: '#1E3560'
-        },
-        blue: {
-          DEFAULT: '#2E6BE6',
-          600: '#2456C4',
-          100: '#E3ECFB',
-          50: '#F0F5FE'
-        },
-        gold: {
-          DEFAULT: '#C9A227',
-          600: '#A8871D',
-          100: '#F7EFD8'
-        },
-        paper: '#F1F4F9',
-        line: {
-          DEFAULT: '#DCE3EE',
-          soft: '#E8EDF5'
-        },
-        ink: {
-          DEFAULT: '#152238',
-          soft: '#44536B',
-          muted: '#6E7D95'
-        },
-        pos: { DEFAULT: '#188A5E', 100: '#E1F3EB' },
-        neg: { DEFAULT: '#C4423F', 100: '#FBE9E8' },
-        warn: { DEFAULT: '#B96E14', 100: '#FBF0DF' },
-        royal: { DEFAULT: '#6E4FA3', 100: '#F0EAF9' },
-        surf: { DEFAULT: '#0E8F9C', 100: '#E2F4F6' }
+        }
       },
       fontFamily: {
         sans: [

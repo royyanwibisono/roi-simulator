@@ -11,6 +11,26 @@
     content="Simulator business case monitoring armada TOHO GPS: discovery, assessment, costing, ROI klien, model bisnis, dan sensitivity analysis."
   />
   <title>TOHO GPS – Business Solution & ROI Simulator</title>
+  <script>
+    /* Applies the persisted theme before first paint to avoid a Light flash in Dark mode. */
+    (function () {
+      try {
+        var raw = localStorage.getItem('toho-gps-theme');
+        var pref = 'system';
+        if (raw) {
+          try {
+            var parsed = JSON.parse(raw);
+            pref = (parsed && parsed.state && parsed.state.theme) || 'system';
+          } catch (e) {
+            pref = raw;
+          }
+        }
+        var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        var dark = pref === 'dark' || (pref !== 'light' && prefersDark);
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      } catch (e) {}
+    })();
+  </script>
 </head>
 
 <body>

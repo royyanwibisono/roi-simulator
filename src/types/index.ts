@@ -1,4 +1,12 @@
-import type { AssessmentStatus, Confidence, Priority, SolutionOption } from '../utils/constants';
+import type { AssessmentStatus, Confidence, Priority, ProductSegment, SolutionOption } from '../utils/constants';
+
+export interface OfferItem {
+  enabled: boolean;
+  /** `null` follows the Discovery quantity; a number is a manual offered quantity. */
+  qty: number | null;
+}
+
+export type OfferState = Record<ProductSegment, OfferItem>;
 
 export interface DiscoveryState {
   companyName: string;
@@ -34,9 +42,15 @@ export interface AssessmentItem {
  */
 export interface CostState {
   businessModel: 'capex' | 'opex' | 'hybrid';
-  damagedUnits: number;
-  replacedUnits: number;
-  blindspotUnits: number;
+  /* Damage / replacement / blindspot assumptions per product segment. */
+  damagedVehicle: number;
+  damagedHeavy: number;
+  damagedPerson: number;
+  replacedVehicle: number;
+  replacedHeavy: number;
+  replacedPerson: number;
+  blindspotVehicle: number;
+  blindspotHeavy: number;
   [key: string]: number | string | boolean;
 }
 
@@ -93,6 +107,7 @@ export interface AppState {
     mode: 'learning' | 'presentation';
   };
   discovery: DiscoveryState;
+  offer: OfferState;
   classifications: Record<string, string>;
   challenges: string[];
   assessment: Record<string, AssessmentItem>;

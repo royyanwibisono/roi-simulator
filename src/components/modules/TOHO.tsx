@@ -2,14 +2,16 @@ import { useMemo, useState } from 'react';
 import { Bar, Chart, Line } from 'react-chartjs-2';
 import type { ChartOptions } from 'chart.js';
 import { useStore } from '../../store/useStore';
+import { useResolvedTheme } from '../../store/useTheme';
 import { Card } from '../ui/Card';
 import { KPI } from '../ui/KPI';
 import { Input } from '../ui/Input';
 import { LearnPanel } from '../ui/LearnPanel';
+import { OfferedProducts } from '../ui/OfferedProducts';
 import { TOHO_FIELDS } from '../../utils/constants';
 import { calcTOHO } from '../../utils/calculations';
 import { fmtIDR, fmtN, fmtPct, fmtShort } from '../../utils/formatters';
-import { compactLegend, moneyAxis } from '../../utils/charts';
+import { chartPalette, compactLegend, moneyAxis } from '../../utils/charts';
 import type { BarLineData } from '../../utils/charts';
 
 const HORIZONS = [12, 24, 36];
@@ -17,6 +19,7 @@ const MASK = '•••• internal';
 
 export function TOHO() {
   const store = useStore();
+  const palette = chartPalette(useResolvedTheme());
   const { toho, updateTOHO, meta, presOpts } = store;
   const [horizon, setHorizon] = useState(12);
   const t = useMemo(() => calcTOHO(store), [store]);
@@ -31,8 +34,8 @@ export function TOHO() {
   const revenueData = {
     labels,
     datasets: [
-      { label: 'Recurring', data: rows.map((p) => Math.round(p.mrr)), backgroundColor: '#2E6BE6' },
-      { label: 'One-time', data: rows.map((p) => Math.round(p.oneTime)), backgroundColor: '#C9A227' }
+      { label: 'Recurring', data: rows.map((p) => Math.round(p.mrr)), backgroundColor: palette.blue },
+      { label: 'One-time', data: rows.map((p) => Math.round(p.oneTime)), backgroundColor: palette.gold }
     ]
   };
 
@@ -42,8 +45,8 @@ export function TOHO() {
       {
         label: 'Customers',
         data: rows.map((p) => Number(p.customers.toFixed(2))),
-        borderColor: '#16294B',
-        backgroundColor: 'rgba(22,41,75,.12)',
+        borderColor: palette.navy,
+        backgroundColor: palette.navyFill,
         fill: true,
         tension: 0.3,
         pointRadius: 2
@@ -57,14 +60,14 @@ export function TOHO() {
       {
         label: 'Operating profit',
         data: rows.map((p) => Math.round(p.op)),
-        backgroundColor: rows.map((p) => (p.op >= 0 ? 'rgba(24,138,94,.6)' : 'rgba(196,66,63,.6)')),
+        backgroundColor: rows.map((p) => (p.op >= 0 ? palette.pos : palette.neg)),
         borderRadius: 2
       },
       {
         label: 'Cumulative',
         data: rows.map((p) => Math.round(p.cumProfit)),
         type: 'line' as const,
-        borderColor: '#16294B',
+        borderColor: palette.navy,
         tension: 0.3,
         pointRadius: 2,
         borderWidth: 2,
@@ -106,6 +109,8 @@ export function TOHO() {
           client presentation.
         </span>
       </div>
+
+      <OfferedProducts label="Komposisi produk ditawarkan (referensi)" className="mb-4" />
 
       {TOHO_FIELDS.map((section) => (
         <Card key={section.sec} title={section.sec}>
@@ -203,25 +208,25 @@ export function TOHO() {
           <table className="tbl min-w-[520px]">
             <tbody>
               <tr>
-                <th className="!text-left font-bold text-navy-900">Recurring revenue / pelanggan / bulan</th>
+                <th className="!text-left font-bold text-heading">Recurring revenue / pelanggan / bulan</th>
                 <td className="r">{money(t.revPerCust)}</td>
               </tr>
               <tr>
-                <th className="!text-left font-bold text-navy-900">Variable cost (SIM &amp; konektivitas)</th>
+                <th className="!text-left font-bold text-heading">Variable cost (SIM &amp; konektivitas)</th>
                 <td className="r">{money(t.varCostPerCust)}</td>
               </tr>
               <tr>
-                <th className="!text-left font-bold text-navy-900">Gross profit / pelanggan / bulan</th>
+                <th className="!text-left font-bold text-heading">Gross profit / pelanggan / bulan</th>
                 <td className="r font-bold">{money(t.gpPerCust)}</td>
               </tr>
               <tr>
-                <th className="!text-left font-bold text-navy-900">
+                <th className="!text-left font-bold text-heading">
                   One-time revenue / pelanggan baru (hardware + instalasi)
                 </th>
                 <td className="r">{money(t.oneTimePerCust)}</td>
               </tr>
               <tr>
-                <th className="!text-left font-bold text-navy-900">Fixed cost / bulan</th>
+                <th className="!text-left font-bold text-heading">Fixed cost / bulan</th>
                 <td className="r">{short(t.fixed)}</td>
               </tr>
             </tbody>

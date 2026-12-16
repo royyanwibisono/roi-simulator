@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import type { AppState, AssessmentItem, CostState, ROIBenefit, SensitivityState, TOHOState } from '../types';
+import type { AppState, AssessmentItem, CostState, OfferItem, OfferState, ROIBenefit, SensitivityState, TOHOState } from '../types';
+import type { ProductSegment } from '../utils/constants';
 import {
   BENEFIT_DEFS,
   COST_LINES,
@@ -11,6 +12,8 @@ import {
   TOHO_FIELDS
 } from '../utils/constants';
 import { num } from '../utils/calculations';
+import { buildDefaultOffer, migrateLegacyCosts, migrateLegacyQuantities, normalizeOffer } from '../utils/offering';
+import type { LegacyQuantityWeights } from '../utils/offering';
 
 /** Dynamic form-state update: the key is a field id resolved at runtime. */
 function patch<T extends object>(target: T, key: string, value: unknown): T {
@@ -37,7 +40,17 @@ function buildBlankAssessment(): Record<string, AssessmentItem> {
 }
 
 function buildBlankCosts(): CostState {
-  const costs: CostState = { businessModel: 'hybrid', damagedUnits: 0, replacedUnits: 0, blindspotUnits: 0 };
+  const costs: CostState = {
+    businessModel: 'hybrid',
+    damagedVehicle: 0,
+    damagedHeavy: 0,
+    damagedPerson: 0,
+    replacedVehicle: 0,
+    replacedHeavy: 0,
+    replacedPerson: 0,
+    blindspotVehicle: 0,
+    blindspotHeavy: 0
+  };
   COST_LINES.forEach((line) => {
     costs[line.id] = line.def;
     costs['en_' + line.id] = !!line.prof.B?.[0];
@@ -79,6 +92,7 @@ function buildBlankSens(): SensitivityState {
 const initialState: AppState = {
   meta: { created: new Date().toISOString(), mode: 'learning' },
   discovery: buildBlankDiscovery(),
+  offer: buildDefaultOffer(),
   classifications: {},
   challenges: [],
   assessment: buildBlankAssessment(),
@@ -185,9 +199,14 @@ function buildSampleState(): AppState {
 
   /* Policy: failed units are replaced, never repaired. Of 15 offline units,
      8 are dead/EOL (replacement) and 7 are electrical/antenna issues (installation fix). */
-  base.costs.damagedUnits = 15;
-  base.costs.replacedUnits = 8;
-  base.costs.blindspotUnits = 6;
+  /* 15 offline units across 30 vehicles + 20 heavy equipment; 8 dead/EOL units replaced,
+     7 electrical/antenna issues fixed through installation work; 6 units in blindspot. */
+  base.costs.damagedVehicle = 9;
+  base.costs.damagedHeavy = 6;
+  base.costs.replacedVehicle = 5;
+  base.costs.replacedHeavy = 3;
+  base.costs.blindspotVehicle = 4;
+  base.costs.blindspotHeavy = 2;
   base.solution.selectedOption = 'B';
 
   /* Adopt option B's cost profile, exactly as the user would by selecting it. */
@@ -201,22 +220,45 @@ function buildSampleState(): AppState {
   return base;
 }
 
+/** Weights used to split legacy global damaged/replaced quantities across products. */
+function legacyQuantityWeights(offer: OfferState, discovery: AppState['discovery']): LegacyQuantityWeights {
+  const quantity = (segment: 'vehicle' | 'heavy' | 'person', key: 'vehicles' | 'heavyEquipment' | 'personnel') =>
+    offer[segment].enabled ? offer[segment].qty ?? (Number(discovery[key]) || 0) : 0;
+  const weights = {
+    vehicle: quantity('vehicle', 'vehicles'),
+    heavy: quantity('heavy', 'heavyEquipment'),
+    person: quantity('person', 'personnel')
+  };
+  const total = weights.vehicle + weights.heavy + weights.person;
+  if (total > 0) return weights;
+  return {
+    vehicle: Number(discovery.vehicles) || 0,
+    heavy: Number(discovery.heavyEquipment) || 0,
+    person: Number(discovery.personnel) || 0
+  };
+}
+
 /** Fills gaps from older persisted/imported states without dropping user edits. */
 export function ensureState(input: Partial<AppState>): AppState {
   const base = initialState;
   const rawCosts = { ...(input.costs ?? {}) } as Record<string, unknown>;
+  const resolvedDiscovery = { ...base.discovery, ...(input.discovery ?? {}) };
+  const resolvedOffer = normalizeOffer(input.offer);
 
   /* Legacy: the pre-policy model repaired units instead of replacing them. */
   if (rawCosts.replacedUnits == null && rawCosts.repairedUnits != null) {
     rawCosts.replacedUnits = rawCosts.repairedUnits;
     delete rawCosts.repairedUnits;
   }
+  migrateLegacyCosts(rawCosts);
+  migrateLegacyQuantities(rawCosts, legacyQuantityWeights(resolvedOffer, resolvedDiscovery));
 
   const merged: AppState = {
     ...base,
     ...input,
     meta: { ...base.meta, ...(input.meta ?? {}) },
-    discovery: { ...base.discovery, ...(input.discovery ?? {}) },
+    discovery: resolvedDiscovery,
+    offer: resolvedOffer,
     classifications: { ...(input.classifications ?? {}) },
     challenges: Array.isArray(input.challenges) ? input.challenges : [],
     assessment: { ...base.assessment, ...(input.assessment ?? {}) },
@@ -273,6 +315,7 @@ interface StoreActions {
   currentModule: string;
   setModule: (module: string) => void;
   updateDiscovery: (field: string, value: unknown) => void;
+  updateOffer: (segment: ProductSegment, patch: Partial<OfferItem>) => void;
   updateCosts: (field: string, value: unknown) => void;
   updateROI: (field: string, value: unknown) => void;
   updateTOHO: (field: string, value: unknown) => void;
@@ -301,6 +344,11 @@ export const useStore = create<AppState & StoreActions>()(
 
       updateDiscovery: (field, value) =>
         set((state) => ({ discovery: patch(state.discovery, field, value) })),
+
+      updateOffer: (segment, offerPatch) =>
+        set((state) => ({
+          offer: { ...state.offer, [segment]: { ...state.offer[segment], ...offerPatch } }
+        })),
 
       updateCosts: (field, value) => set((state) => ({ costs: patch(state.costs, field, value) })),
 

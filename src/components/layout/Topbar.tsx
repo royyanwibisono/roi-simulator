@@ -1,8 +1,10 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useStore } from '../../store/useStore';
 import { calcConfidence } from '../../utils/calculations';
 import { DISCOVERY_FIELDS } from '../../utils/constants';
+import { GlossaryQuickView } from '../ui/GlossaryQuickView';
 import { navItem } from './navigation';
+import { Icon } from '../ui/Icon';
 
 interface TopbarProps {
   onOpenNav: () => void;
@@ -13,6 +15,8 @@ export function Topbar({ onOpenNav }: TopbarProps) {
   const item = navItem(state.currentModule);
   const confidence = useMemo(() => calcConfidence(state), [state]);
   const presentation = state.meta.mode === 'presentation';
+  const [glossaryOpen, setGlossaryOpen] = useState(false);
+  const closeGlossary = useCallback(() => setGlossaryOpen(false), []);
 
   /* Completeness counts only concrete inputs, ignoring dropdowns that always have a value. */
   const { filled, total } = useMemo(() => {
@@ -69,10 +73,20 @@ export function Topbar({ onOpenNav }: TopbarProps) {
 
         {state.stateIsSample && <span className="chip chip-purple">Skenario Contoh</span>}
 
-        <button type="button" className="btn btn-ghost btn-sm" onClick={() => window.print()}>
-          Print Halaman
+        {!presentation && (
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setGlossaryOpen(true)} title="Buka Glosarium cepat">
+            <Icon name="book" className="mr-1.5 text-[15px] size-5" />
+          </button>
+        )}
+
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => window.print()}
+          title="Cetak halaman ini"
+        >
+          <Icon name="print" className="mr-1.5 text-[15px] size-5" />
         </button>
       </div>
+
+      {!presentation && <GlossaryQuickView open={glossaryOpen} onClose={closeGlossary} />}
     </header>
   );
 }

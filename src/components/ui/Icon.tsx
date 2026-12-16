@@ -11,7 +11,9 @@ export type IconName =
   | 'sliders'
   | 'check'
   | 'book'
-  | 'screen';
+  | 'screen'
+  | 'print'
+  | 'x';
 
 interface IconProps {
   name: IconName;
@@ -90,7 +92,19 @@ const PATHS: Record<IconName, ReactNode> = {
       <rect x="2" y="3" width="20" height="14" rx="2" />
       <path d="M8 21h8M12 17v4" />
     </>
-  )
+  ),
+  print: (
+    <>
+      <rect x="4" y="4" width="16" height="16" rx="2" />
+      <path d="M8 12h8M8 16h8" />
+    </>
+  ),
+  x: (
+    <>
+      <path d="M18 6 6 18" />
+      <path d="M6 6l12 12" />
+    </>
+  ),
 };
 
 export function Icon({ name, className = 'w-[18px] h-[18px]' }: IconProps) {

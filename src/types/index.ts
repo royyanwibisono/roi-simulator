@@ -73,21 +73,34 @@ export interface ROIState {
 
 export interface TOHOState {
   customers: number;
-  fleetPerCustomer: number;
+  /* Product mix per customer (per GPS type). */
+  vehiclePerCustomer: number;
+  heavyPerCustomer: number;
   personsPerCustomer: number;
   newMixIntegration: number;
-  hwPrice: number;
-  hwCost: number;
-  installRev: number;
-  subVehicle: number;
+  hwPriceVeh: number;
+  hwPriceHeavy: number;
+  hwPricePerson: number;
+  hwCostVeh: number;
+  hwCostHeavy: number;
+  hwCostPerson: number;
+  installRevVeh: number;
+  installRevHeavy: number;
+  installRevPerson: number;
+  subVeh: number;
+  subHeavy: number;
   subPerson: number;
-  maintRev: number;
+  maintVeh: number;
+  maintHeavy: number;
+  maintPerson: number;
   spareRev: number;
   repairRev: number;
   supportRev: number;
   customRev: number;
   serverCost: number;
-  connCost: number;
+  connCostVeh: number;
+  connCostHeavy: number;
+  connCostPerson: number;
   supportCost: number;
   opex: number;
   salesMkt: number;

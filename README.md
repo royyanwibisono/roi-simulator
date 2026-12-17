@@ -52,8 +52,12 @@ on every module in Learning Mode.
 - **Client ROI engine** — benefit categories with baselines/improvements, per-option coverage
   matrix, realistic/conservative/optimistic scenario multiplier, ramp-up, discounting (NPV),
   monthly cash flow, payback month, and ROI %.
-- **TOHO unit economics** — recurring vs one-time revenue, variable/fixed cost, gross margin,
-  break-even customers, projection horizon, cumulative operating profit and investor payback.
+- **TOHO unit economics** — modelled per GPS product type (GPS Kendaraan, GPS Alat Berat,
+  Wearable Personel): units per customer, hardware price/cost, installation, subscription,
+  maintenance and connectivity cost are set per product; recurring vs one-time revenue,
+  variable/fixed cost, gross margin, break-even customers, projection horizon, cumulative
+  operating profit and investor payback follow from the per-product mix. Legacy single-fleet
+  TOHO payloads are migrated (fleet split 75/25 to vehicles/heavy).
 - **Sensitivity** — slider positions are percentages relative to base (100 = base case); the
   engine converts them to ratios and also computes ±20% tornado impact per parameter.
 - **Persistence** — scenario state auto-saves to `localStorage`; JSON export/import with
@@ -69,6 +73,13 @@ on every module in Learning Mode.
   data classification weights feed the confidence score.
 - **Benefit coverage per option.** Options A and B cannot realise 100 % of the theoretical
   benefit; the coverage matrix scales each benefit category before totals are computed.
+- **Benefits follow offered products.** Fleet benefits (downtime, fuel, idle, utilization,
+  ritase) require at least one fleet product (vehicle or heavy equipment) to be offered;
+  when only Wearable Personel is offered they are marked not relevant and excluded from ROI.
+  Wearable Personel has its own benefit: Personnel SOP Compliance (unrecorded
+  tasks/violations leakage, e.g. 10 required trips but only 3 recorded), scoped to the
+  person product so personnel-only offers can still show positive ROI. Cross-product
+  benefits (reporting, supervision, asset visibility) remain available.
 - **Failed units are replaced, not repaired — in the cost model.** Cost lines cover new-unit
   replacement and electrical/antenna installation work. This is a modelling assumption for
   the standardised estimate, not a statement that TOHO never repairs equipment (see

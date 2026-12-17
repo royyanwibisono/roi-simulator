@@ -203,6 +203,41 @@ export function TOHO() {
         </div>
       </Card>
 
+      <Card title="Unit Economics per Jenis Produk GPS" hint="per pelanggan rata-rata, per bulan" bodyClassName="p-0">
+        <div className="overflow-x-auto">
+          <table className="tbl min-w-[720px]">
+            <thead>
+              <tr>
+                <th>Jenis Produk</th>
+                <th className="r">Unit / cust</th>
+                <th className="r">Recurring / cust</th>
+                <th className="r">Var cost / cust</th>
+                <th className="r">GP / cust</th>
+                <th className="r">One-time / cust</th>
+                <th className="r">HW COGS / new cust</th>
+              </tr>
+            </thead>
+            <tbody>
+              {t.segments.map((seg) => (
+                <tr key={seg.id}>
+                  <th className="!text-left font-bold text-heading">{seg.l}</th>
+                  <td className="r">{fmtN(seg.units, 0)}</td>
+                  <td className="r">{money(seg.recurring)}</td>
+                  <td className="r">{money(seg.varCost)}</td>
+                  <td className="r font-bold text-heading">{money(seg.gp)}</td>
+                  <td className="r">{money(seg.oneTime)}</td>
+                  <td className="r">{money(seg.hwCogs)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="border-t border-line-soft px-4 py-2.5 text-2xs text-ink-muted">
+          One-time / cust termasuk integration project; recurring / cust di total unit economics juga mencakup pool,
+          replacement program &amp; technical support.
+        </div>
+      </Card>
+
       <Card title="Unit Economics" hint="per pelanggan rata-rata" bodyClassName="p-0">
         <div className="overflow-x-auto">
           <table className="tbl min-w-[520px]">

@@ -369,10 +369,14 @@ Kami memisahkan dengan ketat antara one-time revenue (hardware, instalasi, integ
       table: (
         <KeyValueTable
           rows={[
-            ['Hardware per unit', fmtIDR(tohoState.hwPrice)],
-            ['Instalasi per unit', fmtIDR(tohoState.installRev)],
-            ['Subscription / unit / bulan', fmtIDR(tohoState.subVehicle)],
-            ['Maintenance / unit / bulan', fmtIDR(tohoState.maintRev)],
+            ['Hardware kendaraan / unit', fmtIDR(tohoState.hwPriceVeh)],
+            ['Hardware alat berat / unit', fmtIDR(tohoState.hwPriceHeavy)],
+            ['Wearable personel / unit', fmtIDR(tohoState.hwPricePerson)],
+            ['Instalasi kendaraan / alat berat / unit', fmtIDR(tohoState.installRevVeh)],
+            ['Subscription kendaraan / unit / bulan', fmtIDR(tohoState.subVeh)],
+            ['Subscription alat berat / unit / bulan', fmtIDR(tohoState.subHeavy)],
+            ['Person tracking / orang / bulan', fmtIDR(tohoState.subPerson)],
+            ['Maintenance kendaraan / alat berat / unit / bulan', fmtIDR(tohoState.maintVeh)],
             [
               'Rata-rata pool + replacement + support / pelanggan / bulan',
               fmtIDR(Number(tohoState.spareRev) + Number(tohoState.repairRev) + Number(tohoState.supportRev))
@@ -413,8 +417,9 @@ Grafik dan tabel di bawah adalah proyeksi 12/24/36 bulan. Kami memisahkan jelas:
         <div>
           {projectionTable}
           <p className="mt-2 text-2xs text-ink-muted">
-            Detail internal: procurement cost {fmtIDR(tohoState.hwCost)}/unit · connectivity{' '}
-            {fmtIDR(tohoState.connCost)}/unit/bln · CAC {fmtIDR(toho.cac)} · LTV {fmtIDR(toho.ltv)}
+            Detail internal: procurement cost kendaraan {fmtIDR(tohoState.hwCostVeh)}/unit · alat berat{' '}
+            {fmtIDR(tohoState.hwCostHeavy)}/unit · wearable {fmtIDR(tohoState.hwCostPerson)}/unit · connectivity{' '}
+            {fmtIDR(tohoState.connCostVeh)}/unit/bln · CAC {fmtIDR(toho.cac)} · LTV {fmtIDR(toho.ltv)}
           </p>
         </div>
       )

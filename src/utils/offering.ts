@@ -30,6 +30,34 @@ export function normalizeOffer(input: unknown): OfferState {
   return offer;
 }
 
+/**
+ * Legacy TOHO model held one fleet size and one set of per-unit prices. Copy
+ * them onto the per-product keys (vehicles/heavy split 75/25, person defaults
+ * come from TOHO_FIELDS). Mutates the raw TOHO record in place.
+ */
+export function migrateLegacyToho(raw: Record<string, unknown>): void {
+  const copyTo = (legacyKey: string, newKeys: string[]) => {
+    if (raw[legacyKey] == null) return;
+    newKeys.forEach((key) => {
+      if (raw[key] == null) raw[key] = raw[legacyKey];
+    });
+  };
+
+  if (raw.vehiclePerCustomer == null && raw.heavyPerCustomer == null && raw.fleetPerCustomer != null) {
+    const fleet = Math.max(Number(raw.fleetPerCustomer) || 0, 0);
+    const vehicles = Math.round(fleet * 0.75);
+    raw.vehiclePerCustomer = vehicles;
+    raw.heavyPerCustomer = Math.max(fleet - vehicles, 0);
+  }
+
+  copyTo('hwPrice', ['hwPriceVeh', 'hwPriceHeavy']);
+  copyTo('hwCost', ['hwCostVeh', 'hwCostHeavy']);
+  copyTo('installRev', ['installRevVeh', 'installRevHeavy']);
+  copyTo('subVehicle', ['subVeh', 'subHeavy']);
+  copyTo('maintRev', ['maintVeh', 'maintHeavy']);
+  copyTo('connCost', ['connCostVeh', 'connCostHeavy']);
+}
+
 /** Legacy pre-segmentation cost keys → the split lines that replaced them. */
 export const LEGACY_COST_KEY_MAP: Record<string, string[]> = {
   installReplace: ['installReplaceHeavy', 'installReplaceVeh'],

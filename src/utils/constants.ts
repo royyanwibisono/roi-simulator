@@ -91,6 +91,8 @@ export interface BenefitDef {
   source: string;
   conf: Confidence;
   nonFin?: boolean;
+  /** Products that can realise this benefit. Empty/undefined = cross-product. */
+  segments?: ProductSegment[];
 }
 
 export interface DiscoveryField {
@@ -526,24 +528,24 @@ export const SOLUTIONS: Solution[] = [
 ];
 
 export const BENEFIT_DEFS: BenefitDef[] = [
-  { id:'downtime', l:'Reduced Equipment Downtime',
+  { id:'downtime', l:'Reduced Equipment Downtime', segments:['vehicle','heavy'],
     formula:'jam downtime/bulan × biaya per jam × %penurunan',
     fields:[ {k:'hours',l:'Downtime terkait monitoring (jam/bulan)',t:'num',d:80},
              {k:'cost',l:'Biaya per jam downtime (IDR)',t:'money',d:400000},
              {k:'red',l:'Estimasi penurunan (%)',t:'pct',d:20} ],
     conv:'hours*cost*red', source:'Log availability unit + wawancara operator (asumsi awal)', conf:'medium' },
-  { id:'fuel', l:'Fuel Efficiency',
+  { id:'fuel', l:'Fuel Efficiency', segments:['vehicle','heavy'],
     formula:'biaya BBM/bulan × %penghematan',
     fields:[ {k:'spend',l:'Biaya BBM armada / bulan (IDR)',t:'money',d:600000000},
              {k:'red',l:'Estimasi penghematan (%)',t:'pct',d:3} ],
     conv:'spend*red', source:'Rekonsiliasi BBM vs odometer/jam mesin', conf:'medium' },
-  { id:'idle', l:'Idle Time Reduction',
+  { id:'idle', l:'Idle Time Reduction', segments:['vehicle','heavy'],
     formula:'jam idle produktif/bulan × biaya per jam × %penurunan (BBM saat idle TIDAK dihitung ulang di sini)',
     fields:[ {k:'hours',l:'Jam idle tanpa BBM produktif (jam/bulan)',t:'num',d:600},
              {k:'cost',l:'Biaya opportunity per jam (IDR)',t:'money',d:100000},
              {k:'red',l:'Estimasi penurunan (%)',t:'pct',d:10} ],
     conv:'hours*cost*red', source:'Laporan idle hours per unit', conf:'medium' },
-  { id:'utilization', l:'Improved Fleet Utilization',
+  { id:'utilization', l:'Improved Fleet Utilization', segments:['vehicle','heavy'],
     formula:'nilai sewa unit tambahan yang dapat dihindari × %realisasi',
     fields:[ {k:'rental',l:'Nilai sewa unit tambahan yang dapat dihindari / bulan (IDR)',t:'money',d:25000000},
              {k:'real',l:'Realisasi (%)',t:'pct',d:40} ],
@@ -554,7 +556,7 @@ export const BENEFIT_DEFS: BenefitDef[] = [
              {k:'rate',l:'Tarif per jam (IDR)',t:'money',d:75000},
              {k:'red',l:'Estimasi penurunan (%)',t:'pct',d:40} ],
     conv:'hours*rate*red', source:'Wawancara admin & hitung langsung', conf:'high' },
-  { id:'ritase', l:'Better Ritase Validation',
+  { id:'ritase', l:'Better Ritase Validation', segments:['vehicle','heavy'],
     formula:'pendapatan hauling/bulan × %kebocoran × %recovery',
     fields:[ {k:'rev',l:'Pendapatan hauling/ritase terkait / bulan (IDR)',t:'money',d:800000000},
              {k:'leak',l:'Estimasi kebocoran (%)',t:'pct',d:2},
@@ -565,6 +567,13 @@ export const BENEFIT_DEFS: BenefitDef[] = [
     fields:[ {k:'cost',l:'Biaya supervisi terkait monitoring / bulan (IDR)',t:'money',d:120000000},
              {k:'red',l:'Estimasi penurunan (%)',t:'pct',d:5} ],
     conv:'cost*red', source:'Struktur biaya supervisi klien', conf:'medium' },
+  { id:'personSop', l:'Personnel SOP Compliance', segments:['person'],
+    formula:'tugas wajib/bulan × %tugas tidak tercatat × nilai per tugas × %recovery',
+    fields:[ {k:'tasks',l:'Total tugas/perjalanan wajib personel / bulan (mis. 10 tugas/orang)',t:'num',d:300},
+             {k:'missed',l:'Estimasi tugas yang tidak tercatat / melanggar SOP (%) — mis. 10 wajib, hanya 3 tercatat = 70%',t:'pct',d:35},
+             {k:'value',l:'Nilai kebocoran per tugas tidak tercatat (IDR) — reimbursement, klaim, atau opportunity loss',t:'money',d:150000},
+             {k:'rec',l:'Recovery (%) setelah terpantau GPS',t:'pct',d:60} ],
+    conv:'tasks*missed*value*rec', source:'Rekonsiliasi tugas wajib vs data GPS personel (perlu diverifikasi)', conf:'medium' },
   { id:'visibility', l:'Improved Asset Visibility', nonFin:true,
     formula:'Manfaat non-finansial - tidak dimonetisasi secara default (klasifikasi: Non-Financial Benefit). Monetisasi HANYA bila ada dasar konversi terverifikasi.',
     fields:[ {k:'note',l:'Catatan manfaat (mis. keselamatan, kepatuhan, citra perusahaan)',t:'area',d:'Visibilitas aset meningkat: risiko penyalahgunaan turun, kepatuhan kebijakan operasi lebih mudah diaudit.'},
@@ -574,33 +583,51 @@ export const BENEFIT_DEFS: BenefitDef[] = [
 ];
 
 export const COVERAGE_DEF: Record<string, number[]> = {
-  A:[70,50,60,50,40,20,50,40],
-  B:[90,85,85,85,90,70,85,85],
-  C:[100,100,100,100,100,100,100,100]
+  A:[70,50,60,50,40,20,50,60,40],
+  B:[90,85,85,85,90,70,85,80,85],
+  C:[100,100,100,100,100,100,100,100,100]
 };
 
 export const TOHO_FIELDS: TohoSection[] = [
   { sec:'Skala Bisnis', fields:[
     { k:'customers', l:'Number of Customers (aktif)', t:'num', d:3 },
-    { k:'fleetPerCustomer', l:'Average Fleet Size per Customer (unit)', t:'num', d:40 },
-    { k:'personsPerCustomer', l:'Personel ter-monitoring per Customer', t:'num', d:15 },
+    { k:'vehiclePerCustomer', l:'GPS Kendaraan per Customer (unit)', t:'num', d:30 },
+    { k:'heavyPerCustomer', l:'GPS Alat Berat per Customer (unit)', t:'num', d:10 },
+    { k:'personsPerCustomer', l:'Wearable Personel per Customer (orang)', t:'num', d:15 },
     { k:'newMixIntegration', l:'Nilai integration project / pelanggan baru (IDR)', t:'money', d:7500000 }
   ]},
-  { sec:'Revenue Streams (per unit / per pelanggan)', fields:[
-    { k:'hwPrice', l:'GPS Hardware Selling Price / unit', t:'money', d:1750000 },
-    { k:'hwCost', l:'Hardware Procurement Cost / unit', t:'money', d:1150000, internal:true },
-    { k:'installRev', l:'Installation Revenue / unit', t:'money', d:400000 },
-    { k:'subVehicle', l:'Subscription Revenue / unit / bulan', t:'money', d:85000 },
-    { k:'subPerson', l:'Person Tracking Subscription / orang / bulan', t:'money', d:45000 },
-    { k:'maintRev', l:'Monthly Maintenance Revenue / unit / bulan', t:'money', d:45000 },
+  { sec:'Revenue Streams — GPS Kendaraan (per unit)', fields:[
+    { k:'hwPriceVeh', l:'Hardware selling price / unit', t:'money', d:1750000 },
+    { k:'hwCostVeh', l:'Hardware procurement cost / unit', t:'money', d:1150000, internal:true },
+    { k:'installRevVeh', l:'Installation revenue / unit', t:'money', d:400000 },
+    { k:'subVeh', l:'Subscription revenue / unit / bulan', t:'money', d:85000 },
+    { k:'maintVeh', l:'Maintenance revenue / unit / bulan', t:'money', d:45000 },
+    { k:'connCostVeh', l:'Connectivity cost / unit / bulan', t:'money', d:12000, internal:true }
+  ]},
+  { sec:'Revenue Streams — GPS Alat Berat (per unit)', fields:[
+    { k:'hwPriceHeavy', l:'Hardware selling price / unit', t:'money', d:1750000 },
+    { k:'hwCostHeavy', l:'Hardware procurement cost / unit', t:'money', d:1150000, internal:true },
+    { k:'installRevHeavy', l:'Installation revenue / unit', t:'money', d:400000 },
+    { k:'subHeavy', l:'Subscription revenue / unit / bulan', t:'money', d:85000 },
+    { k:'maintHeavy', l:'Maintenance revenue / unit / bulan', t:'money', d:45000 },
+    { k:'connCostHeavy', l:'Connectivity cost / unit / bulan', t:'money', d:12000, internal:true }
+  ]},
+  { sec:'Revenue Streams — Wearable Personel (per orang)', fields:[
+    { k:'hwPricePerson', l:'Wearable selling price / unit', t:'money', d:900000 },
+    { k:'hwCostPerson', l:'Wearable procurement cost / unit', t:'money', d:600000, internal:true },
+    { k:'installRevPerson', l:'Installation / provisioning revenue / orang', t:'money', d:0 },
+    { k:'subPerson', l:'Person tracking subscription / orang / bulan', t:'money', d:45000 },
+    { k:'maintPerson', l:'Maintenance / replacement revenue / orang / bulan', t:'money', d:0 },
+    { k:'connCostPerson', l:'Connectivity cost / orang / bulan', t:'money', d:0, internal:true }
+  ]},
+  { sec:'Revenue Streams — Lain-lain', fields:[
     { k:'spareRev', l:'Pool Unit Cadangan & Aksesoris Revenue / pelanggan / bulan', t:'money', d:4000000 },
     { k:'repairRev', l:'Replacement Program Revenue (penggantian/rental unit) / pelanggan / bulan', t:'money', d:6000000 },
     { k:'supportRev', l:'Technical Support Revenue / pelanggan / bulan', t:'money', d:2500000 },
     { k:'customRev', l:'Custom Development (rata-rata / bulan, total perusahaan)', t:'money', d:3000000 }
   ]},
-  { sec:'Cost Structure', fields:[
+  { sec:'Cost Structure (fixed)', fields:[
     { k:'serverCost', l:'Server & platform infrastructure / bulan', t:'money', d:3500000 },
-    { k:'connCost', l:'Connectivity cost / unit / bulan', t:'money', d:12000, internal:true },
     { k:'supportCost', l:'Technical support team / bulan', t:'money', d:2500000 },
     { k:'opex', l:'Operational Expenses / bulan', t:'money', d:15000000 },
     { k:'salesMkt', l:'Sales & Marketing Expenses / bulan', t:'money', d:12000000 },
@@ -689,12 +716,35 @@ export const LEARNING: Record<string, LearningContent> = {
     { h:'Common Mistakes', p:'(1) Lupa menyertakan biaya data (SIM) dan instalasi di penawaran. (2) Mengasumsikan semua unit butuh tracker baru padahal hanya sebagian. (3) Tidak memisahkan one-time vs recurring saat presentasi - membuat klien kaget di bulan-bulan berikutnya.' }
   ],
   roi: [
-    { h:'Why This Matters', p:'ROI menjawab pertanyaan klien: "kalau saya keluar uang ini, dalam berapa lama kembali, dan seberapa besar untungnya?" Tanpa ROI yang bisa ditelusuri, keputusan klien hanya berdasar harga - dan harga mudah dibanding-bandingkan kompetitor.' },
-    { h:'Calculation Logic', p:'Rumus inti: <b>ROI = (Total Benefit − Total Cost) / Total Cost × 100%</b>. <b>Payback</b> = bulan pertama saat akumulasi net cash flow positif. <b>NPV</b> = Σ net cash flow tahun-ke-bulan didiskonto: CF<sub>m</sub> / (1 + r/12)<sup>m</sup>, dengan r = discount rate tahunan. Contoh: investasi Rp 105 jt, net cash flow Rp 45 jt/bulan → payback ≈ 3 bulan; ROI 12 bulan = (540 − 288)/288 ≈ 88%.' },
-    { h:'Business Insight', p:'Perhatikan komposisi manfaat: jika satu kategori (mis. BBM) mendominasi > 50% total manfaat, hasil simulasi sangat sensitif terhadap asumsi itu - uji di modul Sensitivity sebelum menjanjikan apa pun ke klien.' },
-    { h:'Technical Explanation', p:'Untuk menghindari double counting: manfaat diperhitungkan per kategori dengan baseline yang berbeda, dan <b>ramp-up</b> opsional (50% di bulan 1, 75% di bulan 2, 100% setelahnya) mencerminkan kenyataan bahwa perbaikan proses butuh waktu. Skenario Conservative/Realistic/Optimistic hanya mengskalakan persentase improvement, bukan biaya.' },
-    { h:'Common Mistakes', p:'(1) Menghitung idle hours di dua kategori (BBM dan produktivitas). (2) Mengklaim 100% recovery ritase. (3) Menyajikan hasil simulasi sebagai jaminan - selalu gunakan kalimat "estimasi berdasarkan asumsi yang dapat divalidasi". (4) Lupa biaya berulang di bulan-bulan setelah investasi awal.' },
-    { h:'Real-World Example', p:'Logistik batu bara: investasi Rp 105 jt (opsi B). Manfaat realistic: downtime Rp 6,4 jt + BBM Rp 18 jt + idle Rp 6 jt + utilization Rp 10 jt + reporting Rp 6 jt + ritase Rp 9,6 jt + supervisi Rp 6 jt ≈ Rp 62 jt/bulan. Biaya bulanan Rp 15 jt → net Rp 47 jt. Payback ≈ 3 bulan (dengan ramp-up), ROI 12 bulan ≈ 145%. Angka ini layak, tapi harus diuji dengan scenario Conservative (payback ± 6 bulan) sebelum dipresentasikan.' }
+    {
+      h: 'Why This Matters',
+      p: 'ROI (Return on Investment) adalah cara untuk menjawab pertanyaan paling penting dari calon klien: <b>"Kalau saya mengeluarkan uang untuk solusi ini, berapa lama uang saya bisa kembali, dan apakah investasi ini benar-benar menguntungkan?"</b><br><br>Contohnya, perusahaan membeli sistem GPS dan monitoring untuk mengawasi excavator, dump truck, atau kendaraan operasional. Klien tentu tidak hanya ingin tahu harga sistemnya, tetapi juga ingin tahu apakah sistem tersebut bisa mengurangi pemborosan BBM, mengurangi downtime, meningkatkan produktivitas, dan menghemat biaya operasional.<br><br>Inilah alasan ROI penting dalam sales. Kita tidak sekadar menjual perangkat GPS atau software, tetapi menunjukkan bagaimana solusi tersebut bisa membantu perusahaan mendapatkan keuntungan atau mengurangi kerugian.'
+    },
+
+    {
+      h: 'Calculation Logic',
+      p: 'Ada tiga istilah yang perlu dipahami:<br><br><b>1. ROI (Return on Investment)</b><br>Mengukur seberapa besar keuntungan dibandingkan seluruh biaya yang dikeluarkan.<br><br><b>ROI = (Total Benefit − Total Cost) / Total Cost × 100%</b><br><br>Contoh sederhana: perusahaan mengeluarkan total biaya Rp 100 juta dan mendapatkan manfaat Rp 150 juta. Keuntungan bersihnya Rp 50 juta, sehingga ROI = 50%.<br><br><b>2. Payback Period</b><br>Mengukur berapa lama waktu yang dibutuhkan agar uang investasi kembali. Contohnya, investasi Rp 100 juta dan menghasilkan keuntungan bersih Rp 25 juta per bulan. Maka modal diperkirakan kembali dalam 4 bulan.<br><br><b>3. NPV (Net Present Value)</b><br>Mengukur apakah keuntungan di masa depan masih lebih besar dibandingkan nilai uang yang dikeluarkan sekarang. NPV memperhitungkan bahwa uang Rp 100 juta hari ini memiliki nilai berbeda dengan Rp 100 juta beberapa tahun mendatang.<br><br>Dalam aplikasi, NPV dihitung dengan mendiskontokan net cash flow bulanan: <b>NPV = −Investasi Awal + Σ (CF bulan ke-m / (1 + r/12)<sup>m</sup>)</b>, dengan r sebagai discount rate tahunan.<br><br>Secara sederhana: ROI menjawab "berapa untungnya?", Payback menjawab "berapa lama modal kembali?", sedangkan NPV menjawab "apakah investasi ini masih menguntungkan jika memperhitungkan waktu?".'
+    },
+
+    {
+      h: 'Business Insight',
+      p: 'Dalam menawarkan solusi kepada klien, jangan hanya melihat angka ROI yang paling tinggi. Kita harus memahami dari mana keuntungan tersebut berasal.<br><br>Misalnya, hasil simulasi menunjukkan manfaat Rp 60 juta per bulan, tetapi Rp 40 juta di antaranya berasal dari penghematan BBM. Artinya, sekitar 67% manfaat bergantung pada keberhasilan penghematan BBM.<br><br>Ini perlu diperhatikan karena jika asumsi penghematan BBM ternyata terlalu optimistis, hasil ROI juga akan turun cukup besar.<br><br>Gunakan fitur <b>Sensitivity Analysis</b> untuk menguji apa yang terjadi jika penghematan BBM hanya mencapai 10%, bukan 20%.<br><br>Tujuannya bukan membuat ROI terlihat besar, tetapi memastikan bahwa solusi tetap masuk akal meskipun kondisi aktual tidak sebaik perkiraan.'
+    },
+
+    {
+      h: 'Technical Explanation',
+      p: 'Aplikasi menggunakan beberapa kategori manfaat untuk menghitung potensi penghematan dan peningkatan produktivitas.<br><br><b>1. Benefit Categories</b><br>Setiap kategori harus memiliki dasar perhitungan sendiri. Contohnya:<br>• Downtime: penghematan akibat berkurangnya waktu alat tidak beroperasi.<br>• Fuel: penghematan biaya BBM.<br>• Idle: penghematan akibat berkurangnya mesin menyala tanpa menghasilkan pekerjaan.<br>• Utilization: peningkatan pemanfaatan jam kerja alat.<br>• Reporting: pengurangan waktu dan biaya administrasi.<br>• Hauling / Ritase: peningkatan jumlah perjalanan atau volume angkut.<br>• Supervision: pengurangan kebutuhan waktu pengawasan manual.<br><br><b>2. Ramp-up</b><br>Manfaat tidak selalu langsung mencapai 100% sejak hari pertama. Operator perlu beradaptasi, supervisor perlu memahami dashboard, dan perusahaan perlu menyesuaikan proses kerja.<br><br>Karena itu, aplikasi menyediakan ramp-up:<br>• Bulan 1: manfaat 50%.<br>• Bulan 2: manfaat 75%.<br>• Bulan 3 dan seterusnya: manfaat 100%.<br><br><b>3. Scenario Analysis</b><br>• Conservative: perkiraan perbaikan yang rendah dan lebih berhati-hati.<br>• Realistic: perkiraan perbaikan yang masuk akal berdasarkan kondisi operasional.<br>• Optimistic: perkiraan perbaikan yang tinggi jika implementasi berjalan sangat baik.<br><br>Ketiga skenario mengubah persentase improvement, bukan biaya investasi atau biaya operasional. Dengan demikian, kita bisa melihat seberapa besar perubahan hasil jika target penghematan tidak tercapai sepenuhnya.'
+    },
+
+    {
+      h: 'Common Mistakes',
+      p: 'Ada beberapa kesalahan yang harus dihindari ketika membuat simulasi ROI dan mempresentasikannya kepada klien:<br><br><b>1. Menghitung manfaat yang sama dua kali.</b><br>Contohnya, pengurangan idle time sudah dihitung sebagai penghematan BBM, tetapi kemudian dihitung lagi sebagai penghematan produktivitas tanpa memisahkan dampaknya.<br><br><b>2. Menggunakan target yang terlalu optimistis.</b><br>Jangan langsung mengasumsikan bahwa GPS akan mengembalikan 100% potensi ritase yang hilang. Harus ada data pendukung dan validasi operasional.<br><br><b>3. Menganggap simulasi sebagai jaminan keuntungan.</b><br>Angka ROI adalah estimasi berdasarkan asumsi, bukan janji bahwa perusahaan pasti mendapatkan keuntungan sebesar itu.<br><br><b>4. Melupakan biaya berulang.</b><br>Investasi tidak hanya terdiri dari pembelian perangkat dan instalasi. Ada biaya bulanan seperti server, konektivitas, subscription, maintenance, dan support.<br><br><b>5. Tidak membandingkan skenario.</b><br>Jangan hanya menunjukkan hasil Optimistic. Selalu periksa Conservative agar kita mengetahui apakah solusi masih layak ketika hasil implementasi lebih rendah dari harapan.'
+    },
+
+    {
+      h: 'Real-World Example',
+      p: 'Misalnya, perusahaan logistik batu bara ingin memasang TOHO GPS pada armada operasionalnya.<br><br><b>Investasi awal (Opsi B): Rp 105 juta.</b><br><br>Estimasi potensi manfaat setelah implementasi berjalan optimal:<br>• Pengurangan downtime: Rp 6,4 juta/bulan.<br>• Penghematan BBM: Rp 18 juta/bulan.<br>• Pengurangan idle: Rp 6 juta/bulan.<br>• Peningkatan utilization: Rp 10 juta/bulan.<br>• Efisiensi reporting: Rp 6 juta/bulan.<br>• Peningkatan ritase: Rp 9,6 juta/bulan.<br>• Efisiensi supervision: Rp 6 juta/bulan.<br><br><b>Total potensi manfaat: Rp 62 juta/bulan.</b><br>Biaya operasional sistem: Rp 15 juta/bulan.<br>Potensi keuntungan bersih saat implementasi optimal: Rp 47 juta/bulan.<br><br><b>Bagaimana jika menggunakan ramp-up?</b><br>• Bulan 1: manfaat Rp 31 juta, dikurangi biaya Rp 15 juta = Rp 16 juta.<br>• Bulan 2: manfaat Rp 46,5 juta, dikurangi biaya Rp 15 juta = Rp 31,5 juta.<br>• Bulan 3 dan seterusnya: manfaat Rp 62 juta, dikurangi biaya Rp 15 juta = Rp 47 juta.<br><br><b>Hasil simulasi 12 bulan:</b><br>• Total manfaat: Rp 697,5 juta.<br>• Investasi awal: Rp 105 juta.<br>• Biaya operasional 12 bulan: Rp 180 juta.<br>• Total biaya: Rp 285 juta.<br>• Keuntungan bersih: Rp 412,5 juta.<br>• ROI: sekitar 145%.<br>• Payback Period: sekitar bulan ke-4.<br><br><b>Apa artinya bagi calon klien?</b><br>Perusahaan mengeluarkan Rp 105 juta untuk memulai implementasi dan membayar Rp 15 juta setiap bulan. Berdasarkan asumsi simulasi, investasi awal diperkirakan kembali pada bulan ke-4. Setelah itu, sistem berpotensi memberikan penghematan bersih sekitar Rp 47 juta per bulan.<br><br>Namun, angka tersebut masih berupa simulasi. Sebelum dipresentasikan sebagai business case, kita harus memvalidasi konsumsi BBM, jam idle, downtime, ritase, dan biaya operasional aktual bersama calon klien.<br><br>Uji juga skenario Conservative. Jika hasilnya masih memberikan pengembalian investasi yang masuk akal, kita memiliki dasar yang lebih kuat untuk menawarkan TOHO GPS sebagai solusi bisnis.'
+    }
   ],
   toho: [
     { h:'Why This Matters', p:'TOHO bukan hanya menjual barang: nilai perusahaan terletak pada recurring revenue (subscription, maintenance) yang stabil. Investor menilai bisnis dari kualitas recurring, bukan dari total penjualan hardware sekali jalan.' },
@@ -827,7 +877,14 @@ export const GLOSSARY: Array<[string, string]> = [
   ['Mitigation Strategy', 'Rencana tindakan untuk mengurangi atau mengelola risiko yang telah diidentifikasi.'],
   ['Benchmarking', 'Proses membandingkan kinerja, proses, atau praktik terbaik dengan standar industri atau pesaing.'],
   ['Data Integrity', 'Kualitas data yang memastikan data akurat, konsisten, dan dapat dipercaya sepanjang siklus hidupnya.'],
-  ['Change Management', 'Pendekatan sistematis untuk menangani perubahan dalam organisasi, termasuk proses, teknologi, dan budaya.']
+  ['Change Management', 'Pendekatan sistematis untuk menangani perubahan dalam organisasi, termasuk proses, teknologi, dan budaya.'],
+  ['Diskonto', 'Discount - Proses mengurangi nilai masa depan dari arus kas atau manfaat untuk mencerminkan nilai saat ini, biasanya menggunakan tingkat bunga atau tingkat pengembalian yang diharapkan.'],
+  ['CF', 'Cash Flow - Arus kas masuk dan keluar dari suatu proyek atau bisnis, digunakan untuk menilai kesehatan finansial dan kemampuan membayar kewajiban.'],
+  ['Ramp-up Period', 'Periode awal implementasi di mana manfaat belum sepenuhnya terealisasi, biasanya digunakan untuk mencerminkan waktu adaptasi dan pelatihan.'],
+  ['Worst Case Scenario', 'Skenario terburuk yang mungkin terjadi, digunakan untuk menguji ketahanan rencana atau keputusan terhadap risiko dan ketidakpastian.'],
+  ['Best Case Scenario', 'Skenario terbaik yang mungkin terjadi, digunakan untuk mengidentifikasi potensi keuntungan maksimal dari suatu keputusan atau proyek.'],
+  ['Base Case Scenario', 'Skenario dasar yang digunakan sebagai acuan untuk membandingkan hasil dari skenario terbaik dan terburuk.'],
+  ['Cov', 'Coverage - Cakupan manfaat. Persentase seberapa besar potensi manfaat teoretis dari suatu kategori benar-benar terwujud oleh solusi pada opsi yang dipilih (A / B / C)']
 ];
 
 export const LEARNING_LENSES: string[] = ['Why This Matters','Business Insight','Technical Explanation','Calculation Logic','Real-World Example','How to Explain to Client','Questions to Ask','Common Mistakes'];

@@ -9,7 +9,7 @@ import { Input } from '../ui/Input';
 import { LearnPanel } from '../ui/LearnPanel';
 import { COST_GROUP_LABEL, PERIODS, PRODUCT_SEGMENTS, SCENARIOS } from '../../utils/constants';
 import type { CostGroup, ProductSegment, SolutionOption } from '../../utils/constants';
-import { calcCosts, offeredCounts, optionSnapshot } from '../../utils/calculations';
+import { calcCosts, offeredCounts, optionSnapshot, splitPayments } from '../../utils/calculations';
 import type { CostResult } from '../../utils/calculations';
 import { fmtIDR, fmtShort } from '../../utils/formatters';
 import { chartPalette, compactLegend, moneyAxis } from '../../utils/charts';
@@ -169,6 +169,7 @@ export function Costs() {
   const oc = offeredCounts(store);
   const cost = useMemo(() => calcCosts(store), [store]);
   const months = PERIODS.includes(roi.period) ? roi.period : 12;
+  const payment = splitPayments(cost, costs.businessModel, months);
   const selectedOption = store.solution.selectedOption;
 
   const snapshots = useMemo(
@@ -430,10 +431,9 @@ export function Costs() {
         />
       </Card>
 
-      <div className="mb-4 grid grid-cols-2 gap-3.5 lg:grid-cols-4">
-        <KPI label="One-Time Cost" value={fmtIDR(cost.oneTime)} sub="CAPEX / setup" />
+      <div className="mb-2 grid grid-cols-2 gap-3.5 lg:grid-cols-3">
+        <KPI label="One-Time Cost (total)" value={fmtIDR(cost.oneTime)} sub="CAPEX / setup / hardware" />
         <KPI label="Monthly Recurring" value={fmtIDR(cost.monthly)} sub="subscription & service" />
-        <KPI label="Annual Recurring" value={fmtIDR(cost.monthly * 12)} sub="monthly × 12" />
         <KPI
           label={`Total Contract Value (${months} bln)`}
           value={fmtIDR(cost.oneTime + cost.monthly * months)}
@@ -441,6 +441,37 @@ export function Costs() {
           sub={selectedOption ? `Opsi aktif: ${selectedOption}` : 'belum ada opsi aktif'}
         />
       </div>
+
+      <div className="mb-2 grid grid-cols-2 gap-3.5 lg:grid-cols-3">
+        <KPI
+          label={`Initial Investment (${costs.businessModel.toUpperCase()})`}
+          value={fmtIDR(payment.initial)}
+          sub="dibayar klien di awal — dipakai di ROI"
+        />
+        <KPI
+          label="Monthly Cost (dipakai ROI)"
+          value={fmtIDR(payment.monthly)}
+          sub={
+            payment.amortised > 0
+              ? `termasuk amortisasi ${fmtIDR(payment.amortised)} ÷ ${months} bln`
+              : 'tanpa amortisasi one-time'
+          }
+          accent="teal"
+        />
+        <KPI
+          label={`TCO ${months} bulan`}
+          value={fmtIDR(payment.initial + payment.monthly * months)}
+          sub="Initial Investment + Monthly Cost × periode"
+          accent="purple"
+        />
+      </div>
+
+      <p className="mb-4 text-2xs text-ink-muted">
+        Jembatan angka: One-Time Cost {fmtIDR(cost.oneTime)} + Monthly Recurring {fmtIDR(cost.monthly)} × {months} bln ={' '}
+        <b className="text-heading">{fmtIDR(cost.oneTime + cost.monthly * months)}</b>. Pada model{' '}
+        {costs.businessModel.toUpperCase()}, {fmtIDR(payment.initial)} dibayar di awal dan {fmtIDR(payment.amortised)}{' '}
+        diamortisasi ke Monthly Cost — total TCO-nya sama.
+      </p>
 
       <Card title="Struktur Biaya & Perbandingan Opsi">
         <div className="grid gap-4 md:grid-cols-2">

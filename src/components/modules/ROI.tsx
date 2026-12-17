@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Bar, Chart, Doughnut } from 'react-chartjs-2';
 import type { ChartOptions } from 'chart.js';
 import { useStore } from '../../store/useStore';
@@ -9,14 +9,13 @@ import { Input } from '../ui/Input';
 import { LearnPanel } from '../ui/LearnPanel';
 import { OfferedProducts } from '../ui/OfferedProducts';
 import { ConfidenceChip } from '../ui/Chip';
-import { BENEFIT_DEFS, COVERAGE_DEF, PERIODS, SCENARIOS } from '../../utils/constants';
+import { BENEFIT_DEFS, COVERAGE_DEF, PERIODS, PRODUCT_SEGMENT_LABEL, SCENARIOS } from '../../utils/constants';
 import type { BenefitDef, Confidence, SolutionOption } from '../../utils/constants';
 import { calcROI, offeredCounts, roiScenarioList } from '../../utils/calculations';
 import { fmtIDR, fmtPct } from '../../utils/formatters';
 import { chartPalette, compactLegend, moneyAxis, percentAxis } from '../../utils/charts';
 import type { BarLineData } from '../../utils/charts';
 
-const OPTIONS: SolutionOption[] = ['A', 'B', 'C'];
 const CONFIDENCE_LEVELS: Confidence[] = ['high', 'medium', 'low'];
 const SHORT_LABEL: Record<string, string> = { 'Reduced ': '', 'Improved ': '', 'Better ': '' };
 
@@ -28,9 +27,6 @@ export function ROI() {
   const store = useStore();
   const palette = chartPalette(useResolvedTheme());
   const { roi, solution, updateROI } = store;
-  const [coverageOption, setCoverageOption] = useState<SolutionOption>(
-    solution.selectedOption ?? 'B'
-  );
   const r = useMemo(() => calcROI(store), [store]);
   const scenarioResults = useMemo(() => roiScenarioList(store), [store]);
   const activeOption: SolutionOption = solution.selectedOption ?? 'B';
@@ -109,8 +105,8 @@ export function ROI() {
 
   const setCoverage = (index: number, value: number) => {
     const coverage = { ...roi.coverage };
-    coverage[coverageOption] = [...(coverage[coverageOption] ?? COVERAGE_DEF[coverageOption])];
-    coverage[coverageOption][index] = value;
+    coverage[activeOption] = [...(coverage[activeOption] ?? COVERAGE_DEF[activeOption])];
+    coverage[activeOption][index] = value;
     updateROI('coverage', coverage);
   };
 
@@ -126,8 +122,8 @@ export function ROI() {
       {oc.unit === 0 && (
         <div className="banner banner-info">
           <span>
-            Tidak ada produk armada (kendaraan/alat berat) yang ditawarkan — pastikan manfaat berbasis armada tidak
-            diklaim di proposal, atau tawarkan produk armada di Cost Estimation.
+            Tidak ada <b>GPS Kendaraan</b> atau <b>GPS Alat Berat</b> yang ditawarkan — manfaat untuk kedua produk itu
+            otomatis dinonaktifkan dari perhitungan ROI. Aktifkan produknya di Cost Estimation bila relevan.
           </span>
         </div>
       )}
@@ -197,20 +193,7 @@ export function ROI() {
         hint="berapa persen potensi manfaat yang benar-benar terwujud pada tiap opsi"
       >
         <div className="mb-3 flex flex-wrap items-center gap-3">
-          <div className="seg">
-            {OPTIONS.map((k) => (
-              <button
-                key={k}
-                type="button"
-                className={`seg-btn ${coverageOption === k ? 'seg-btn-on' : ''}`}
-                aria-pressed={coverageOption === k}
-                onClick={() => setCoverageOption(k)}
-              >
-                Opsi {k}
-                {activeOption === k && <span className="ml-1.5 text-2xs text-blue">dipakai</span>}
-              </button>
-            ))}
-          </div>
+          <span className="chip chip-blue">Opsi {activeOption} aktif</span>
           <p className="text-2xs text-ink-muted">
             Perhitungan ROI memakai cakupan <b>Opsi {activeOption}</b> (opsi aktif di Solution Mapping). Nilai
             ×cakupan tampil di kolom “Cov” pada tabel manfaat.
@@ -225,7 +208,7 @@ export function ROI() {
               type="number"
               min={0}
               max={100}
-              value={roi.coverage[coverageOption]?.[i] ?? 100}
+              value={roi.coverage[activeOption]?.[i] ?? 100}
               onChange={(e) => setCoverage(i, Number(e.target.value))}
             />
           ))}
@@ -236,7 +219,10 @@ export function ROI() {
             type="checkbox"
             className="mt-1 accent-blue"
             checked={roi.b.visibility?.monetize ?? false}
-            onChange={(e) => updateBenefit(BENEFIT_DEFS[BENEFIT_DEFS.length - 1], { monetize: e.target.checked })}
+            onChange={(e) => {
+              const visibility = BENEFIT_DEFS.find((def) => def.id === 'visibility');
+              if (visibility) updateBenefit(visibility, { monetize: e.target.checked });
+            }}
           />
           <span>
             Monetisasi “Improved Asset Visibility”
@@ -265,7 +251,7 @@ export function ROI() {
                 const st = roi.b[b.id];
                 const row = r.ben.find((x) => x.id === b.id);
                 return (
-                  <tr key={b.id}>
+                  <tr key={b.id} className={row && !row.eligible ? 'opacity-60' : ''}>
                     <td className="text-center">
                       <input
                         type="checkbox"
@@ -278,6 +264,18 @@ export function ROI() {
                     <td>
                       <b className="text-heading">{b.l}</b>
                       {b.nonFin && <span className="ml-2 chip chip-teal">Non-Finansial</span>}
+                      {b.segments && b.segments.length > 0 && (
+                        <span
+                          className={`ml-2 chip ${row?.eligible ? 'chip-blue' : 'chip-amber'}`}
+                          title="Produk yang dapat mewujudkan manfaat ini"
+                        >
+                          {row?.eligible
+                            ? b.segments.map((seg) => PRODUCT_SEGMENT_LABEL[seg]).join(' / ')
+                            : `Tidak dihitung — butuh ${b.segments
+                                .map((seg) => PRODUCT_SEGMENT_LABEL[seg])
+                                .join(' atau ')}`}
+                        </span>
+                      )}
                       <div className="mt-0.5 text-2xs text-ink-muted">{b.formula}</div>
                     </td>
                     <td>
@@ -335,8 +333,15 @@ export function ROI() {
         </div>
       </Card>
 
+      <p className="mb-3 text-2xs text-ink-muted">
+        Nilai biaya diambil dari Cost Estimation: One-Time Cost {fmtIDR(r.cost.oneTime)} + Monthly Recurring{' '}
+        {fmtIDR(r.cost.monthly)} × {r.months} bln = <b className="text-heading">{fmtIDR(r.cost.oneTime + r.cost.monthly * r.months)}</b>.
+        Model {r.model.toUpperCase()} membagi pembayaran menjadi Initial Investment {fmtIDR(r.initial)} + Monthly Cost{' '}
+        {fmtIDR(r.monthly)} × {r.months} bln = <b className="text-heading">{fmtIDR(r.tco)}</b>.
+      </p>
+
       <div className="mb-4 grid grid-cols-2 gap-3.5 lg:grid-cols-4">
-        <KPI label="Initial Investment" value={fmtIDR(r.initial)} sub={r.model.toUpperCase()} />
+        <KPI label="Initial Investment" value={fmtIDR(r.initial)} sub={`${r.model.toUpperCase()} · dibayar di awal`} />
         <KPI label="TCO" value={fmtIDR(r.tco)} sub={`${r.months} bulan`} accent="purple" />
         <KPI label="Total Benefit" value={fmtIDR(r.totalBenefit)} sub="selama periode" accent="teal" />
         <KPI label="Net Benefit" value={fmtIDR(r.netBenefit)} sub="benefit − TCO" accent="green" />
@@ -353,7 +358,15 @@ export function ROI() {
           accent="gold"
         />
         <KPI label="NPV" value={fmtIDR(r.npv)} sub={`@ ${fmtPct(roi.discountRate, 0)} per tahun`} />
-        <KPI label="Monthly Cost" value={fmtIDR(r.monthly)} sub="biaya berjalan" />
+        <KPI
+          label="Monthly Cost"
+          value={fmtIDR(r.monthly)}
+          sub={
+            r.model === 'capex'
+              ? 'biaya berjalan'
+              : `termasuk amortisasi ${fmtIDR((r.monthly - r.cost.monthly) * r.months)}`
+          }
+        />
       </div>
 
       {r.roiPct < 0 && (

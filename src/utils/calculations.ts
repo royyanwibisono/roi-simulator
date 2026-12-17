@@ -10,7 +10,7 @@ import {
   SENS_PARAMS
 } from './constants.ts';
 import type { BenefitDef, SolutionOption } from './constants';
-import type { AppState } from '../types';
+import type { AppState, CostState } from '../types';
 
 export type ScenarioKey = keyof typeof SCENARIOS;
 
@@ -204,6 +204,34 @@ export function costsMonthlyTotal(state: AppState): number {
   return calcCosts(state).monthly;
 }
 
+export interface PaymentSplit {
+  /** Paid by the client upfront (month 0). */
+  initial: number;
+  /** True monthly payment, including any amortised one-time cost. */
+  monthly: number;
+  /** One-time portion amortised into monthly payments. */
+  amortised: number;
+}
+
+/** Splits a cost result into upfront vs monthly according to the business model. */
+export function splitPayments(cost: CostResult, model: CostState['businessModel'], months: number): PaymentSplit {
+  let initial = cost.oneTime;
+  let monthly = cost.monthly;
+  if (model === 'opex') {
+    monthly += cost.oneTime / months;
+    initial = 0;
+  } else if (model === 'hybrid') {
+    /* Hardware paid upfront includes new units and replacement units (tag `repl`). */
+    const hwOnce = cost.lines.reduce(
+      (a, l) => a + (l.freq === 'once' && l.enabled && (l.tag === 'hw' || l.tag === 'repl') ? l.total : 0),
+      0
+    );
+    initial = hwOnce;
+    monthly += (cost.oneTime - hwOnce) / months;
+  }
+  return { initial, monthly, amortised: cost.oneTime - initial };
+}
+
 function benefitFields(state: AppState, id: string): Record<string, number | string> {
   return state.roi.b[id]?.f ?? {};
 }
@@ -226,6 +254,8 @@ function benMonthly(b: BenefitDef, state: AppState, O: Overrides = {}): number {
       return g('rev') * (g('leak') / 100) * (g('rec') / 100);
     case 'supervision':
       return g('cost') * (g('red') / 100);
+    case 'personSop':
+      return g('tasks') * (g('missed') / 100) * g('value') * (g('rec') / 100);
     case 'visibility': {
       /* Non-financial: only monetised when the user opts in on a verified basis. */
       const st = state.roi.b[b.id];
@@ -261,26 +291,20 @@ export interface BenefitRow {
   cov: number;
   conf: string;
   source: string;
+  /** False when the product required by this benefit is not offered. */
+  eligible: boolean;
+}
+
+function isBenefitEligible(state: AppState, b: BenefitDef): boolean {
+  if (!b.segments || b.segments.length === 0) return true;
+  return b.segments.some((segment) => state.offer?.[segment]?.enabled ?? true);
 }
 
 export function calcROI(state: AppState, O: Overrides = {}) {
   const months = PERIODS.includes(num(state.roi.period)) ? num(state.roi.period) : 12;
   const cost = calcCosts(state, O);
   const model = state.costs.businessModel;
-
-  let initial = cost.oneTime;
-  let monthly = cost.monthly;
-  if (model === 'opex') {
-    monthly += cost.oneTime / months;
-    initial = 0;
-  } else if (model === 'hybrid') {
-    const hwOnce = cost.lines.reduce(
-      (a, l) => a + (l.freq === 'once' && l.enabled && l.tag === 'hw' ? l.total : 0),
-      0
-    );
-    initial = hwOnce;
-    monthly += (cost.oneTime - hwOnce) / months;
-  }
+  const { initial, monthly } = splitPayments(cost, model, months);
 
   const scen = (
     typeof O.scenario === 'string' && O.scenario in SCENARIOS ? (O.scenario as ScenarioKey) : state.roi.scenario
@@ -293,8 +317,9 @@ export function calcROI(state: AppState, O: Overrides = {}) {
   const covArr = state.roi.coverage[opt] || COVERAGE_DEF[opt] || [];
   const ben: BenefitRow[] = BENEFIT_DEFS.map((b, i) => {
     const st = state.roi.b[b.id];
+    const eligible = isBenefitEligible(state, b);
     let m = 0;
-    if (st?.en && (!b.nonFin || st.monetize)) m = benMonthly(b, state, O) * mult * success;
+    if (eligible && st?.en && (!b.nonFin || st.monetize)) m = benMonthly(b, state, O) * mult * success;
     const cov = clamp(num(covArr[i] ?? 100), 0, 100) / 100;
     m *= cov;
     return {
@@ -306,7 +331,8 @@ export function calcROI(state: AppState, O: Overrides = {}) {
       monetize: !!st?.monetize,
       cov,
       conf: st?.conf || 'medium',
-      source: st?.source || ''
+      source: st?.source || '',
+      eligible
     };
   });
 
@@ -501,6 +527,17 @@ export function roiScenarioList(state: AppState) {
   }));
 }
 
+export interface TOHOSegment {
+  id: 'vehicle' | 'heavy' | 'person';
+  l: string;
+  units: number;
+  recurring: number;
+  varCost: number;
+  gp: number;
+  oneTime: number;
+  hwCogs: number;
+}
+
 export interface TOHORow {
   m: number;
   customers: number;
@@ -518,21 +555,51 @@ export interface TOHORow {
 export function calcTOHO(state: AppState, O: Overrides = {}) {
   const t = state.toho;
   const cust = Math.max(num(t.customers), 0);
-  const fleet = Math.max(num(t.fleetPerCustomer), 0);
+  const veh = Math.max(num(t.vehiclePerCustomer), 0);
+  const heavy = Math.max(num(t.heavyPerCustomer), 0);
   const pers = Math.max(num(t.personsPerCustomer), 0);
+  const fleet = veh + heavy;
 
-  const revPerCust =
-    fleet * (num(t.subVehicle) + num(t.maintRev)) +
-    pers * num(t.subPerson) +
-    num(t.spareRev) +
-    num(t.repairRev) +
-    num(t.supportRev);
-  const varCostPerCust = fleet * num(t.connCost);
+  /* Per-product unit economics, then summed per customer. */
+  const segments: TOHOSegment[] = ([
+    {
+      id: 'vehicle',
+      l: 'GPS Kendaraan',
+      units: veh,
+      recurring: veh * (num(t.subVeh) + num(t.maintVeh)),
+      varCost: veh * num(t.connCostVeh),
+      oneTime: veh * (num(t.hwPriceVeh) + num(t.installRevVeh)),
+      hwCogs: veh * num(t.hwCostVeh)
+    },
+    {
+      id: 'heavy',
+      l: 'GPS Alat Berat',
+      units: heavy,
+      recurring: heavy * (num(t.subHeavy) + num(t.maintHeavy)),
+      varCost: heavy * num(t.connCostHeavy),
+      oneTime: heavy * (num(t.hwPriceHeavy) + num(t.installRevHeavy)),
+      hwCogs: heavy * num(t.hwCostHeavy)
+    },
+    {
+      id: 'person',
+      l: 'Wearable Personel',
+      units: pers,
+      recurring: pers * (num(t.subPerson) + num(t.maintPerson)),
+      varCost: pers * num(t.connCostPerson),
+      oneTime: pers * (num(t.hwPricePerson) + num(t.installRevPerson)),
+      hwCogs: pers * num(t.hwCostPerson)
+    }
+  ] as Array<Omit<TOHOSegment, 'gp'>>).map((seg) => ({ ...seg, gp: seg.recurring - seg.varCost }));
+
+  const otherRecurring = num(t.spareRev) + num(t.repairRev) + num(t.supportRev);
+  const revPerCust = segments.reduce((a, seg) => a + seg.recurring, 0) + otherRecurring;
+  const varCostPerCust = segments.reduce((a, seg) => a + seg.varCost, 0);
   const gpPerCust = revPerCust - varCostPerCust;
   const mrr = cust * revPerCust + num(t.customRev);
 
-  const oneTimePerCust = fleet * (num(t.hwPrice) + num(t.installRev)) + num(t.newMixIntegration);
-  const hwCogsPerNewCust = fleet * num(t.hwCost);
+  const oneTimePerCust =
+    segments.reduce((a, seg) => a + seg.oneTime, 0) + num(t.newMixIntegration);
+  const hwCogsPerNewCust = segments.reduce((a, seg) => a + seg.hwCogs, 0);
 
   /* Sensitivity multipliers, applied to the snapshot and the projection alike.
      growth and churn arrive as percentages (100 = base). */
@@ -591,6 +658,7 @@ export function calcTOHO(state: AppState, O: Overrides = {}) {
     cust,
     fleet,
     pers,
+    segments,
     revPerCust,
     varCostPerCust,
     gpPerCust,

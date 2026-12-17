@@ -4,10 +4,11 @@ import {
   buildDefaultOffer,
   migrateLegacyCosts,
   migrateLegacyQuantities,
+  migrateLegacyToho,
   normalizeOffer
 } from '../src/utils/offering.ts';
-import { calcCosts, counts, offeredCounts, optionSnapshot } from '../src/utils/calculations.ts';
-import { COST_LINES } from '../src/utils/constants.ts';
+import { calcCosts, calcROI, calcTOHO, counts, offeredCounts, optionSnapshot } from '../src/utils/calculations.ts';
+import { BENEFIT_DEFS, COST_LINES, COVERAGE_DEF } from '../src/utils/constants.ts';
 import type { AppState } from '../src/types/index.ts';
 
 function makeState(overrides: Partial<AppState> = {}): AppState {
@@ -227,6 +228,171 @@ test('maintenance quantity follows hardware units purchased, not total offered a
   assert.equal(fullCosts.lines.find((l) => l.id === 'maintenanceVeh')?.qty, 10);
   assert.equal(fullCosts.lines.find((l) => l.id === 'subVeh')?.qty, 10);
   assert.equal(fullCosts.lines.find((l) => l.id === 'dataCommVeh')?.qty, 10);
+});
+
+test('ROI excludes fleet benefits when only the personnel product is offered', () => {
+  const benefits = Object.fromEntries(
+    BENEFIT_DEFS.map((def) => [
+      def.id,
+      {
+        en: true,
+        monetize: !!def.nonFin,
+        conf: def.conf,
+        source: def.source,
+        f: Object.fromEntries(def.fields.map((field) => [field.k, field.d]))
+      }
+    ])
+  );
+  const roi = {
+    period: 12,
+    scenario: 'realistic' as const,
+    discountRate: 12,
+    rampUp: false,
+    b: benefits,
+    coverage: JSON.parse(JSON.stringify(COVERAGE_DEF)) as Record<string, number[]>
+  };
+  const personOnly = makeState({
+    roi,
+    offer: {
+      heavy: { enabled: false, qty: null },
+      vehicle: { enabled: false, qty: null },
+      person: { enabled: true, qty: null }
+    }
+  });
+  const personResult = calcROI(personOnly);
+  const fuel = personResult.ben.find((row) => row.id === 'fuel');
+  const supervision = personResult.ben.find((row) => row.id === 'supervision');
+  assert.equal(fuel?.eligible, false);
+  assert.equal(fuel?.monthly, 0);
+  assert.equal(supervision?.eligible, true);
+  assert.ok((supervision?.monthly ?? 0) > 0);
+  const personSop = personResult.ben.find((row) => row.id === 'personSop');
+  assert.equal(personSop?.eligible, true);
+  assert.ok((personSop?.monthly ?? 0) > 0);
+
+  const allProducts = calcROI(makeState({ roi }));
+  assert.equal(allProducts.ben.find((row) => row.id === 'fuel')?.eligible, true);
+  assert.ok((allProducts.ben.find((row) => row.id === 'fuel')?.monthly ?? 0) > 0);
+});
+
+test('hybrid initial investment includes replacement hardware, not only full-deployment hardware', () => {
+  const base = makeState();
+  const roi = {
+    period: 12,
+    scenario: 'realistic' as const,
+    discountRate: 12,
+    rampUp: false,
+    b: {},
+    coverage: JSON.parse(JSON.stringify(COVERAGE_DEF)) as Record<string, number[]>
+  };
+  const state = makeState({
+    roi,
+    costs: {
+      ...base.costs,
+      businessModel: 'hybrid',
+      replacedVehicle: 5,
+      replacedHeavy: 3
+    }
+  });
+  // Option B profile: replacement lines enabled, full-deployment lines disabled.
+  const withProfile = makeState({
+    ...state,
+    costs: {
+      ...state.costs,
+      en_trackerVeh: false,
+      en_trackerHeavy: false,
+      en_trackerRepVeh: true,
+      en_trackerRepHeavy: true,
+      en_trackerRepPerson: false,
+      en_trackerPerson: false,
+      en_installFullVeh: false,
+      en_installFullHeavy: false,
+      en_sensorCost: false,
+      en_commModuleVeh: false,
+      en_commModuleHeavy: false,
+      en_installFixVeh: false,
+      en_installFixHeavy: false,
+      en_installReplaceVeh: false,
+      en_installReplaceHeavy: false
+    }
+  });
+  const result = calcROI(withProfile);
+  const trackerRepVeh = COST_LINES.find((l) => l.id === 'trackerRepVeh');
+  const trackerRepHeavy = COST_LINES.find((l) => l.id === 'trackerRepHeavy');
+  assert.ok(trackerRepVeh && trackerRepHeavy);
+  assert.equal(result.initial, 5 * trackerRepVeh.def + 3 * trackerRepHeavy.def);
+});
+
+test('TOHO unit economics are computed per GPS product type', () => {
+  const base = makeState();
+  const toho = {
+    customers: 2,
+    vehiclePerCustomer: 10,
+    heavyPerCustomer: 5,
+    personsPerCustomer: 20,
+    newMixIntegration: 0,
+    hwPriceVeh: 1000,
+    hwPriceHeavy: 2000,
+    hwPricePerson: 500,
+    hwCostVeh: 600,
+    hwCostHeavy: 1200,
+    hwCostPerson: 300,
+    installRevVeh: 100,
+    installRevHeavy: 200,
+    installRevPerson: 0,
+    subVeh: 50,
+    subHeavy: 80,
+    subPerson: 20,
+    maintVeh: 10,
+    maintHeavy: 10,
+    maintPerson: 0,
+    spareRev: 0,
+    repairRev: 0,
+    supportRev: 0,
+    customRev: 0,
+    serverCost: 0,
+    connCostVeh: 5,
+    connCostHeavy: 6,
+    connCostPerson: 1,
+    supportCost: 0,
+    opex: 0,
+    salesMkt: 0,
+    employees: 0,
+    growth: 8,
+    churn: 1,
+    investmentReq: 0
+  };
+  const result = calcTOHO(makeState({ ...base, toho: toho as AppState['toho'] }));
+  const byId = Object.fromEntries(result.segments.map((seg) => [seg.id, seg]));
+  assert.equal(byId.vehicle.gp, 10 * (50 + 10) - 10 * 5);
+  assert.equal(byId.heavy.gp, 5 * (80 + 10) - 5 * 6);
+  assert.equal(byId.person.gp, 20 * 20 - 20 * 1);
+  assert.equal(
+    result.revPerCust,
+    10 * (50 + 10) + 5 * (80 + 10) + 20 * 20
+  );
+  assert.equal(result.oneTimePerCust, 10 * (1000 + 100) + 5 * (2000 + 200) + 20 * 500);
+  assert.equal(result.hwCogsPerNewCust, 10 * 600 + 5 * 1200 + 20 * 300);
+});
+
+test('legacy TOHO fields migrate to per-product keys', () => {
+  const raw: Record<string, unknown> = {
+    fleetPerCustomer: 40,
+    hwPrice: 1750000,
+    hwCost: 1150000,
+    installRev: 400000,
+    subVehicle: 85000,
+    maintRev: 45000,
+    connCost: 12000
+  };
+  migrateLegacyToho(raw);
+  assert.equal(raw.vehiclePerCustomer, 30);
+  assert.equal(raw.heavyPerCustomer, 10);
+  assert.equal(raw.hwPriceVeh, 1750000);
+  assert.equal(raw.hwPriceHeavy, 1750000);
+  assert.equal(raw.subVeh, 85000);
+  assert.equal(raw.subHeavy, 85000);
+  assert.equal(raw.connCostHeavy, 12000);
 });
 
 test('legacy global quantities split across product segments on migration', () => {

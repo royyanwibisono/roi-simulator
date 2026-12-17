@@ -12,7 +12,13 @@ import {
   TOHO_FIELDS
 } from '../utils/constants';
 import { num } from '../utils/calculations';
-import { buildDefaultOffer, migrateLegacyCosts, migrateLegacyQuantities, normalizeOffer } from '../utils/offering';
+import {
+  buildDefaultOffer,
+  migrateLegacyCosts,
+  migrateLegacyQuantities,
+  migrateLegacyToho,
+  normalizeOffer
+} from '../utils/offering';
 import type { LegacyQuantityWeights } from '../utils/offering';
 
 /** Dynamic form-state update: the key is a field id resolved at runtime. */
@@ -252,6 +258,8 @@ export function ensureState(input: Partial<AppState>): AppState {
   }
   migrateLegacyCosts(rawCosts);
   migrateLegacyQuantities(rawCosts, legacyQuantityWeights(resolvedOffer, resolvedDiscovery));
+  const rawToho = { ...(input.toho ?? {}) } as Record<string, unknown>;
+  migrateLegacyToho(rawToho);
 
   const merged: AppState = {
     ...base,
@@ -269,7 +277,7 @@ export function ensureState(input: Partial<AppState>): AppState {
       b: { ...base.roi.b, ...(input.roi?.b ?? {}) },
       coverage: { ...base.roi.coverage, ...(input.roi?.coverage ?? {}) }
     },
-    toho: { ...base.toho, ...(input.toho ?? {}) },
+    toho: { ...base.toho, ...rawToho } as TOHOState,
     sens: { ...base.sens, ...(input.sens ?? {}) },
     solution: { ...base.solution, ...(input.solution ?? {}) },
     narr: {
